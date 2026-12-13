@@ -23,7 +23,8 @@ Other commands:
 | Stop the database | `npm run db:stop` |
 | Database running? | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 status` |
 | Back up everything in the database | `npm run db:backup` → `backups\ssc-YYYYMMDD-HHMM.dump` |
-| Restore a backup | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 restore backups\<file>.dump` |
+| Check a backup restores completely (uses a scratch copy, live data untouched) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 verify` |
+| Restore a backup (replaces the current data; asks you to type YES) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 restore backups\<file>.dump` |
 | Browse tables in a GUI | `npm run db:studio` (Prisma Studio, http://localhost:5555) |
 | Faster production build | `npm run build` then `npm start` |
 
@@ -75,8 +76,29 @@ Look inside with `npm run db:studio`, or with SQL:
 ### What is NOT on GitHub (and why)
 GitHub holds only the **code**. The database, page images, figures, PDFs, `.env` and backups stay on this PC:
 they are large, they contain your personal progress, and the books and dataset are copyrighted.
-**So keep backups:** run `npm run db:backup` regularly and copy `backups\` and `.localdb\storage` to a USB
-drive or cloud folder. In-app, *Settings → Download full backup* exports your personal progress as JSON.
+### Automatic daily backup
+A Windows scheduled task, **"SSC Prep daily backup"**, runs every day at **21:00**. If the PC is off then, it runs
+as soon as the PC is on again. It writes `backups\ssc-YYYYMMDD-HHMM.dump` and keeps the newest **14** dumps. If the
+database isn't running, the task starts it for the backup and stops it again.
+
+* A `.dump` holds the **whole database**: the question bank and all your progress (attempts, revision schedule,
+  mocks, errors, notes, flashcards, planner, settings, account). It does **not** hold the picture files in
+  `.localdb\storage`.
+* Restoring was tested on 13 Dec 2026: all 29 tables came back with identical row counts. Re-check any time with
+  `scripts\db.ps1 verify`.
+* See the task in *Task Scheduler → Task Scheduler Library*. Change the time with
+  `scripts\db.ps1 schedule -At 07:30`; remove it with `scripts\db.ps1 unschedule`.
+
+**Off-PC copy (needed if the PC dies).** The `backups\` folder is on the same disk as everything else. Install
+Google Drive for desktop or OneDrive, then point the task at a synced folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\db.ps1 schedule -CopyTo "G:\My Drive\SSC-backup"
+```
+
+Each day it then also copies the newest dump to `<folder>\backups` and any new picture files to
+`<folder>\storage` (it never deletes anything there). With the code on GitHub plus that folder, everything can be
+rebuilt (section 3). In-app, *Settings → Download full backup* exports your personal progress only, as JSON.
 
 ## 3. Setting it up on another PC (from GitHub)
 
@@ -84,7 +106,8 @@ drive or cloud folder. In-app, *Settings → Download full backup* exports your 
 2. `git clone https://github.com/KishanRaj0007/SSC-Preparation.git` then `cd SSC-Preparation`, then `npm install`.
 3. `copy .env.example .env` and set `DATABASE_URL` / `DIRECT_URL` to `postgresql://postgres@localhost:5433/ssc`.
 4. Create the database (README §3: `initdb`, `pg_ctl start`, `createdb ssc`).
-5. **Either** restore your data: `scripts\db.ps1 restore <your .dump>` and copy `.localdb\storage` across,
+5. **Either** restore your data: `npx prisma migrate deploy`, then `scripts\db.ps1 restore <your .dump>`, and copy
+   your backed-up `storage` folder to `.localdb\storage`,
    **or** start fresh: `npx prisma migrate deploy`, `npm run db:seed`, then re-import with the worker
    (README §1 and §3: GA book from the PDF, CGL papers with `python -m ssc_worker import-cgl`).
 6. `npm run local`.
