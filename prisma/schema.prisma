@@ -1,0 +1,674 @@
+// SSC CGL 2027 Preparation OS — database schema
+// Content (subjects, chapters, questions, patterns, theory) is shared.
+// Everything about progress (attempts, revision state, notes...) is per user.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ───────────────────────────── Auth ─────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  role         Role     @default(OWNER)
+  settings     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  attempts        Attempt[]
+  questionStates  QuestionState[]
+  practiceSessions PracticeSession[]
+  errorEntries    ErrorEntry[]
+  notes           Note[]
+  flashcards      Flashcard[]
+  collections     Collection[]
+  mockAttempts    MockAttempt[]
+  studyLogs       StudyLog[]
+  planTasks       PlanTask[]
+  theoryStates    TheoryState[]
+}
+
+enum Role {
+  OWNER
+  MEMBER
+}
+
+model Session {
+  id        String   @id // sha256 of the cookie token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id // sha256 of token
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+// ─────────────────────────── Taxonomy ───────────────────────────
+
+enum SubjectCode {
+  MATH
+  ENGLISH
+  GA
+  REASONING
+}
+
+model Subject {
+  id       String      @id @default(cuid())
+  code     SubjectCode @unique
+  name     String
+  order    Int
+  chapters Chapter[]
+  questions Question[]
+  patterns Pattern[]
+  theory   TheoryItem[]
+  documents SourceDocument[]
+}
+
+model Chapter {
+  id        String   @id @default(cuid())
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  name      String
+  slug      String
+  order     Int      @default(0)
+  // GA area grouping (History, Polity...) or book section
+  area      String?
+  topics    Topic[]
+  questions Question[]
+  patterns  Pattern[]
+  theory    TheoryItem[]
+  notes     Note[]
+
+  @@unique([subjectId, slug])
+}
+
+model Topic {
+  id        String     @id @default(cuid())
+  chapterId String
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  name      String
+  slug      String
+  order     Int        @default(0)
+  questions Question[]
+
+  @@unique([chapterId, slug])
+}
+
+// A pattern is a recognisable question type that shares a solving approach.
+// A variation is a child pattern (parentId) that needs a different twist.
+model Pattern {
+  id          String   @id @default(cuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  chapterId   String?
+  chapter     Chapter? @relation(fields: [chapterId], references: [id])
+  parentId    String?
+  parent      Pattern? @relation("Variations", fields: [parentId], references: [id])
+  variations  Pattern[] @relation("Variations")
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  approach    String   @default("") // markdown: how to solve
+  shortcuts   String   @default("")
+  traps       String   @default("")
+  // keyword rules used by the classifier: { any: string[], all: string[], none: string[] }
+  rules       Json     @default("{}")
+  frequency   Int      @default(0) // cached count of linked PYQs
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions QuestionPattern[]
+  theory    PatternTheory[]
+  notes     Note[]
+
+  @@index([subjectId])
+  @@index([chapterId])
+}
+
+enum TheoryKind {
+  CONCEPT
+  FORMULA
+  RULE
+  SHORTCUT
+  FACT
+  EXCEPTION
+  MISTAKE
+  CONFUSABLE
+  VOCAB
+}
+
+model TheoryItem {
+  id         String     @id @default(cuid())
+  subjectId  String
+  subject    Subject    @relation(fields: [subjectId], references: [id])
+  chapterId  String?
+  chapter    Chapter?   @relation(fields: [chapterId], references: [id])
+  slug       String     @unique
+  kind       TheoryKind
+  title      String
+  body       String     // markdown + KaTeX
+  example    String     @default("")
+  recallPrompt String   @default("") // front side for recall drills
+  tags       String[]
+  // Provenance of the theory text itself
+  origin     String     @default("curated") // curated | user | ai | pdf
+  verified   Boolean    @default(false)
+  sourceNote String     @default("")
+  timeSensitive Boolean @default(false)
+  asOf       DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  patterns  PatternTheory[]
+  questions QuestionTheory[]
+  states    TheoryState[]
+  flashcards Flashcard[]
+
+  @@index([subjectId, kind])
+}
+
+model PatternTheory {
+  patternId String
+  theoryId  String
+  pattern   Pattern    @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  theory    TheoryItem @relation(fields: [theoryId], references: [id], onDelete: Cascade)
+
+  @@id([patternId, theoryId])
+}
+
+// ─────────────────────── Source documents & ingestion ───────────────────────
+
+enum DocStatus {
+  UPLOADED
+  QUEUED
+  PROCESSING
+  PARTIAL
+  PROCESSED
+  FAILED
+}
+
+model SourceDocument {
+  id          String    @id @default(cuid())
+  subjectId   String
+  subject     Subject   @relation(fields: [subjectId], references: [id])
+  title       String
+  fileName    String
+  storageKey  String    @unique
+  sha256      String?   @unique
+  sizeBytes   BigInt    @default(0)
+  pageCount   Int       @default(0)
+  // text | scanned | mixed  (set by worker analysis)
+  kind        String?
+  language    String    @default("eng")
+  status      DocStatus @default(UPLOADED)
+  analysis    Json      @default("{}") // worker probe results, layout notes
+  parserProfile String  @default("auto") // which parser the worker should use
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  pages     SourcePage[]
+  jobs      IngestJob[]
+  questions Question[]
+}
+
+enum PageStatus {
+  PENDING
+  PROCESSING
+  DONE
+  NEEDS_REVIEW
+  FAILED
+  SKIPPED
+}
+
+model SourcePage {
+  id          String     @id @default(cuid())
+  documentId  String
+  document    SourceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNo      Int        // 1-based page number in the PDF
+  printedPage String?    // page label printed on the page (e.g. SGAE-15)
+  status      PageStatus @default(PENDING)
+  method      String?    // text | ocr-tesseract | ocr-claude | manual
+  section     String?    // questions | explanations | answers | other
+  chapterHint String?
+  text        String?
+  confidence  Float?
+  imageKey    String?    // rendered page image in storage
+  questionsFound Int     @default(0)
+  attempts    Int        @default(0)
+  error       String?
+  processedAt DateTime?
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([documentId, pageNo])
+  @@index([documentId, status])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+model IngestJob {
+  id          String    @id @default(cuid())
+  documentId  String?
+  document    SourceDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  type        String    // probe | extract | ocr | parse | classify | dedupe | ai_solutions
+  status      JobStatus @default(QUEUED)
+  params      Json      @default("{}")
+  progress    Int       @default(0)
+  total       Int       @default(0)
+  message     String?
+  log         String    @default("")
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  lockedBy    String?
+  lockedAt    DateTime?
+  heartbeatAt DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ─────────────────────────── Questions ───────────────────────────
+
+enum VStatus {
+  MISSING          // nothing available yet
+  EXTRACTED        // extracted from PDF, not independently verified
+  VERIFIED_PDF     // checked against the original PDF page
+  EXTERNAL         // recovered from an external source (see externalRefs)
+  GENERATED        // produced by AI / author, not yet verified
+  VERIFIED         // independently verified (answer/solution)
+  NEEDS_REVIEW     // something looks wrong / ambiguous
+  UNRESOLVED       // could not be recovered reliably
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  code        String   @unique // human id e.g. GA-01-T1-0042
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  chapterId   String?
+  chapter     Chapter? @relation(fields: [chapterId], references: [id])
+  topicId     String?
+  topic       Topic?   @relation(fields: [topicId], references: [id])
+  documentId  String?
+  document    SourceDocument? @relation(fields: [documentId], references: [id])
+  sourcePage  Int?     // PDF page of the question
+  solutionPage Int?    // PDF page of the explanation
+  sourceSection String? // e.g. "TYPE-I"
+  bookNumber  Int?     // question number as printed in the book
+
+  // original content — never overwritten by explanations
+  text        String
+  options     Json     // [{ key: "1", text: "..." }]
+  correctKey  String?  // "1".."4" ; null = unknown
+  answerNote  String?  // e.g. "(*) book marks no option / disputed"
+  examRaw     String?  // exam line as printed
+  examName    String?
+  examDate    DateTime?
+  examYear    Int?
+  examShift   String?
+  imageKey    String?  // diagram crop
+  hasDiagram  Boolean  @default(false)
+  language    String   @default("en")
+
+  // solutions — kept separate from the question
+  solution    String?  // detailed solution (markdown)
+  shortMethod String?
+  altSolution String?
+  hint        String?
+  solutionOrigin String? // pdf | curated | ai | external | manual
+
+  difficulty  Int?     // 1..5 (calibrated from attempts when null)
+  calibratedDifficulty Float?
+
+  // verification — tracked per facet
+  textStatus     VStatus @default(EXTRACTED)
+  optionsStatus  VStatus @default(EXTRACTED)
+  answerStatus   VStatus @default(MISSING)
+  solutionStatus VStatus @default(MISSING)
+  sourceStatus   VStatus @default(EXTRACTED)
+  reviewNote     String?
+  externalRefs   Json    @default("[]") // [{url, title, checkedAt, note}]
+  extractConfidence Float?
+
+  // dedupe
+  contentHash  String
+  normText     String  @default("")
+  duplicateOfId String?
+  duplicateOf  Question?  @relation("Dupes", fields: [duplicateOfId], references: [id])
+  duplicates   Question[] @relation("Dupes")
+  similarity   Float?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patterns    QuestionPattern[]
+  theory      QuestionTheory[]
+  attempts    Attempt[]
+  states      QuestionState[]
+  errors      ErrorEntry[]
+  notes       Note[]
+  collectionItems CollectionItem[]
+  flashcards  Flashcard[]
+
+  @@unique([documentId, sourceSection, bookNumber, chapterId])
+  @@index([subjectId, chapterId])
+  @@index([topicId])
+  @@index([contentHash])
+  @@index([answerStatus])
+  @@index([solutionStatus])
+  @@index([examYear])
+}
+
+model QuestionPattern {
+  questionId String
+  patternId  String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  pattern    Pattern  @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  origin     String   @default("rule") // rule | manual | ai
+  confidence Float    @default(1)
+
+  @@id([questionId, patternId])
+  @@index([patternId])
+}
+
+model QuestionTheory {
+  questionId String
+  theoryId   String
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  theory     TheoryItem @relation(fields: [theoryId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, theoryId])
+  @@index([theoryId])
+}
+
+// ─────────────────────────── Practice ───────────────────────────
+
+model PracticeSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode        String   // single | pattern | chapter | mixed | revision | custom | weak | speed
+  title       String
+  filters     Json     @default("{}")
+  questionIds String[]
+  position    Int      @default(0)
+  timed       Boolean  @default(false)
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  attempts    Attempt[]
+
+  @@index([userId, startedAt])
+}
+
+model Attempt {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId  String
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sessionId   String?
+  session     PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  mockAttemptId String?
+  selectedKey String?  // null = skipped / unsolved
+  isCorrect   Boolean?
+  timeMs      Int
+  confidence  Int      @default(2) // 1 low, 2 medium, 3 high
+  guessed     Boolean  @default(false)
+  hintUsed    Boolean  @default(false)
+  attemptNo   Int
+  mode        String   @default("practice") // practice | revision | mock | speed
+  grade       Int?     // 0..5 derived quality used by the scheduler
+  createdAt   DateTime @default(now())
+
+  errors ErrorEntry[]
+
+  @@index([userId, createdAt])
+  @@index([userId, questionId])
+  @@index([questionId])
+}
+
+// Per user, per question learning state (derived from attempts, cached).
+model QuestionState {
+  userId       String
+  questionId   String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attempts     Int      @default(0)
+  correct      Int      @default(0)
+  wrong        Int      @default(0)
+  guessedCount Int      @default(0)
+  streak       Int      @default(0)  // consecutive clean correct answers
+  lapses       Int      @default(0)  // times forgotten after being learned
+  stage        Int      @default(0)  // position on the interval ladder
+  ease         Float    @default(2.5)
+  intervalDays Float    @default(0)
+  dueAt        DateTime?
+  lastAttemptAt DateTime?
+  lastCorrect  Boolean?
+  avgTimeMs    Int      @default(0)
+  bestTimeMs   Int?
+  color        String   @default("none") // none | red | yellow | green
+  mastered     Boolean  @default(false)
+  bookmarked   Boolean  @default(false)
+  suspended    Boolean  @default(false)
+  needsSpeed   Boolean  @default(false)
+  manualDue    Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@id([userId, questionId])
+  @@index([userId, dueAt])
+  @@index([userId, color])
+  @@index([userId, bookmarked])
+}
+
+model TheoryState {
+  userId    String
+  theoryId  String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theory    TheoryItem @relation(fields: [theoryId], references: [id], onDelete: Cascade)
+  reviews   Int        @default(0)
+  forgot    Int        @default(0)
+  stage     Int        @default(0)
+  ease      Float      @default(2.5)
+  dueAt     DateTime?
+  lastReviewedAt DateTime?
+  lastResult Int?      // 0 forgot, 1 hard, 2 good, 3 easy
+  updatedAt DateTime   @updatedAt
+
+  @@id([userId, theoryId])
+  @@index([userId, dueAt])
+}
+
+enum ErrorCategory {
+  CONCEPT
+  FORMULA_FORGOTTEN
+  RULE_FORGOTTEN
+  WRONG_APPLICATION
+  PATTERN_NOT_RECOGNISED
+  CALCULATION
+  READING
+  TIME_MANAGEMENT
+  GUESSING
+  CARELESSNESS
+  FACT_NOT_KNOWN
+  OTHER
+}
+
+model ErrorEntry {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attemptId  String?
+  attempt    Attempt?      @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  category   ErrorCategory
+  note       String        @default("")
+  remember   String        @default("") // what to remember next time
+  resolved   Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, category])
+  @@index([userId, questionId])
+}
+
+// ──────────────────────── Notes, cards, collections ────────────────────────
+
+model Note {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String   @default("general") // general | formula | grammar | gk | question
+  title      String   @default("")
+  body       String
+  questionId String?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  patternId  String?
+  pattern    Pattern?  @relation(fields: [patternId], references: [id], onDelete: SetNull)
+  chapterId  String?
+  chapter    Chapter?  @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, kind])
+  @@index([questionId])
+}
+
+model Flashcard {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deck       String   @default("General") // Formulas, Vocab, Idioms, GA facts...
+  front      String
+  back       String
+  theoryId   String?
+  theory     TheoryItem? @relation(fields: [theoryId], references: [id], onDelete: SetNull)
+  questionId String?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  stage      Int      @default(0)
+  ease       Float    @default(2.5)
+  reviews    Int      @default(0)
+  lapses     Int      @default(0)
+  dueAt      DateTime @default(now())
+  lastReviewedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, dueAt])
+  @@index([userId, deck])
+}
+
+model Collection {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  items     CollectionItem[]
+}
+
+model CollectionItem {
+  collectionId String
+  questionId   String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  addedAt      DateTime   @default(now())
+
+  @@id([collectionId, questionId])
+}
+
+// ─────────────────────────── Mock tests ───────────────────────────
+
+model MockTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  kind      String   // full | subject | chapter | custom
+  // { durationMin, sections: [{ key, name, subject, count, marks, negative, minutes?, chapterIds? }] }
+  config    Json
+  official  Boolean  @default(false)
+  sourceNote String  @default("")
+  createdAt DateTime @default(now())
+  attempts  MockAttempt[]
+}
+
+model MockAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId  String?
+  template    MockTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  title       String
+  config      Json     // snapshot of the template config
+  questionIds String[]
+  // { [questionId]: { key, timeMs, marked, visited } }
+  responses   Json     @default("{}")
+  startedAt   DateTime @default(now())
+  deadlineAt  DateTime
+  submittedAt DateTime?
+  score       Float?
+  maxScore    Float?
+  result      Json?
+
+  @@index([userId, startedAt])
+}
+
+// ─────────────────────────── Planner ───────────────────────────
+
+model StudyLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  subject   SubjectCode?
+  minutes   Float
+  source    String   @default("practice") // practice | revision | mock | manual | theory
+  createdAt DateTime @default(now())
+
+  @@index([userId, day])
+}
+
+model PlanTask {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        DateTime @db.Date
+  title      String
+  kind       String   @default("custom") // revision | practice | theory | mock | custom
+  subject    SubjectCode?
+  target     Int?
+  link       String?
+  done       Boolean  @default(false)
+  carriedFrom DateTime? @db.Date
+  createdAt  DateTime @default(now())
+
+  @@index([userId, day])
+}

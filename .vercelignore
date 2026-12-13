@@ -1,0 +1,5 @@
+*.pdf
+.localdb
+worker
+scaffold
+tests

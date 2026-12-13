@@ -1,0 +1,98 @@
+# Running CGL Prep OS on this PC
+
+Everything runs locally on your PC: the web app, the PostgreSQL database and the stored files. Nothing goes to the
+internet unless you deploy it (see README §4).
+
+## 1. Start it (every day)
+
+Open **PowerShell** in the project folder (`C:\Users\KISHAN RAJ\Desktop\laog`) and run:
+
+```powershell
+npm run local
+```
+
+That starts the database (if it isn't already running) and the app. Open **http://localhost:3000** and log in.
+Press `Ctrl+C` in that window to stop the app. The database keeps running in the background. That's fine, and
+it stops by itself when Windows shuts down.
+
+Other commands:
+
+| What | Command |
+|---|---|
+| Start only the database | `npm run db:start` |
+| Stop the database | `npm run db:stop` |
+| Database running? | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 status` |
+| Back up everything in the database | `npm run db:backup` → `backups\ssc-YYYYMMDD-HHMM.dump` |
+| Restore a backup | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 restore backups\<file>.dump` |
+| Browse tables in a GUI | `npm run db:studio` (Prisma Studio, http://localhost:5555) |
+| Faster production build | `npm run build` then `npm start` |
+
+If `npm run local` says *port 3000 is in use*, the app is already running in another window. Use that one or close it.
+
+### Accounts
+The first account created became the **owner** (can edit the question bank, verify items, edit theory). Sign-up is
+currently open (`ALLOW_SIGNUP="true"` in `.env`). Set it to `"false"` once you have your account.
+Forgot your password? With no e-mail service configured, run `npm run reset-link -- you@example.com` and open the link it prints.
+
+## 2. Where your data is stored
+
+| What | Where | Size now |
+|---|---|---|
+| **Database** (questions, solutions, patterns, theory, your attempts, revision schedule, notes, flashcards, mocks, planner, settings) | `.localdb\data`, a PostgreSQL 18 database cluster on port **5433**, database name **`ssc`** | ~1.1 GB on disk (258 MB of data) |
+| Database log | `.localdb\pg.log` | |
+| Page images of the GA book, uploaded PDFs | `.localdb\storage\pages`, `.localdb\storage\pdfs` | ~455 MB |
+| Figures of the CGL papers | `.localdb\storage\ext\cgl` | ~176 MB |
+| Downloaded CGL dataset (source of the Quant/Reasoning/English PYQs) | `.localdb\external\ssc-all-exam` | ~136 MB |
+| Database backups you make | `backups\` | |
+| Settings & connection string | `.env` (secret, never committed) | |
+| Your original PDFs | project folder root (never committed) | |
+
+**How it works.** PostgreSQL is the program installed at `C:\Program Files\PostgreSQL\18`. This project runs its
+*own private copy* of the database server out of `.localdb\data`, on port 5433, so it doesn't interfere with any
+other PostgreSQL on the PC. It accepts connections from this computer only (`localhost`), without a password
+(`trust` mode). That is fine for a single PC but must never be exposed to a network. The app reads the address
+from `.env`:
+
+```
+DATABASE_URL="postgresql://postgres@localhost:5433/ssc"
+STORAGE_DRIVER="local"
+LOCAL_STORAGE_DIR="./.localdb/storage"
+```
+
+The table layout is defined in `prisma/schema.prisma` and created by the migrations in `prisma/migrations`.
+Main tables: `Question` (text, options, answer, solution, five verification statuses, exam/paper reference,
+source page or external link), `Subject`/`Chapter`/`Pattern`/`TheoryItem`, `SourceDocument`/`SourcePage`
+(PDFs and their pages), and per-user data: `Attempt` (one row per attempt, never overwritten),
+`QuestionState` (red/yellow/green, next revision date), `ErrorEntry`, `Note`, `Flashcard`, `MockAttempt`,
+`PracticeSession`, `PlanTask`, `StudyLog`.
+
+Look inside with `npm run db:studio`, or with SQL:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5433 -U postgres -d ssc
+```
+
+### What is NOT on GitHub (and why)
+GitHub holds only the **code**. The database, page images, figures, PDFs, `.env` and backups stay on this PC:
+they are large, they contain your personal progress, and the books and dataset are copyrighted.
+**So keep backups:** run `npm run db:backup` regularly and copy `backups\` and `.localdb\storage` to a USB
+drive or cloud folder. In-app, *Settings → Download full backup* exports your personal progress as JSON.
+
+## 3. Setting it up on another PC (from GitHub)
+
+1. Install Node.js 20+, Python 3.11+, PostgreSQL 15+ (and optionally Tesseract OCR).
+2. `git clone https://github.com/KishanRaj0007/SSC-Preparation.git` then `cd SSC-Preparation`, then `npm install`.
+3. `copy .env.example .env` and set `DATABASE_URL` / `DIRECT_URL` to `postgresql://postgres@localhost:5433/ssc`.
+4. Create the database (README §3: `initdb`, `pg_ctl start`, `createdb ssc`).
+5. **Either** restore your data: `scripts\db.ps1 restore <your .dump>` and copy `.localdb\storage` across,
+   **or** start fresh: `npx prisma migrate deploy`, `npm run db:seed`, then re-import with the worker
+   (README §1 and §3: GA book from the PDF, CGL papers with `python -m ssc_worker import-cgl`).
+6. `npm run local`.
+
+## 4. Troubleshooting
+* **"Can't reach database server at localhost:5433"**: the database isn't running. Run `npm run db:start`.
+* **Database won't start**: read the end of `.localdb\pg.log`. If it says another server is running, run `npm run db:stop`
+  first. If Windows was shut down hard, starting again normally recovers automatically.
+* **Scripts blocked by execution policy**: use the `npm run …` commands above (they pass `-ExecutionPolicy Bypass`).
+* **Python worker can't load psycopg** (Smart App Control): the worker falls back automatically to the PostgreSQL
+  client library. Always run it as `python -m ssc_worker …` from the `worker` folder.
