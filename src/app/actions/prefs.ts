@@ -53,7 +53,7 @@ export async function saveBackupPrefs(fd: FormData) {
   const { settingsOf } = await import("@/lib/auth");
   const cur = settingsOf(user);
   const prev = (user.settings ?? {}) as Record<string, unknown>;
-  await db.user.update({ where: { id: user.id }, data: { settings: { ...prev, backup: { ...cur.backup, driveEnabled: fd.get("driveEnabled") === "on", driveDump: fd.get("driveDump") === "on" } } } });
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...prev, backup: { ...cur.backup, driveEnabled: fd.get("driveEnabled") === "on", driveDump: fd.get("driveDump") === "on", driveJson: fd.get("driveJson") === "on" } } } });
   revalidatePath("/settings");
 }
 

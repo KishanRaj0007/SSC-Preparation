@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Cloud, Database, Download, TriangleAlert } from "lucide-react";
+import { CalendarClock, Check, CheckCheck, Cloud, Database, Download, HardDrive, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { changePassword } from "@/app/actions/auth";
 import { disconnectDrive, saveBackupPrefs, saveSettings, toggleTheme } from "@/app/actions/prefs";
@@ -10,6 +10,7 @@ import { requireUser, settingsOf, SUBJECTS } from "@/lib/auth";
 import { backupStaleness } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { driveConfigured } from "@/lib/drive";
+import { localDumps, scheduleStatus } from "@/lib/dump";
 import { hasIntegrationKey } from "@/lib/secret-box";
 
 export const metadata = { title: "Settings" };
@@ -29,14 +30,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const s = settingsOf(user);
   const sp = await searchParams;
   const tab = sp.tab ?? (sp.restored || sp.error ? "backup" : "study");
-  const [stale, runs, drive] = await Promise.all([
+  const owner = user.role === "OWNER";
+  const onBackupTab = tab === "backup";
+  const [stale, runs, drive, dumps, sched, lastDumpDrive, lastOkDumpDrive] = await Promise.all([
     backupStaleness(user, s),
     db.backupRun.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 8 }),
     db.integration.findUnique({ where: { userId_provider: { userId: user.id, provider: "google-drive" } }, select: { createdAt: true } }),
+    owner && onBackupTab ? localDumps() : Promise.resolve([]),
+    owner && onBackupTab ? scheduleStatus() : Promise.resolve(null),
+    db.backupRun.findFirst({ where: { userId: user.id, target: "drive", kind: "dump" }, orderBy: { createdAt: "desc" } }),
+    db.backupRun.findFirst({ where: { userId: user.id, target: "drive", kind: "dump", ok: true }, orderBy: { createdAt: "desc" } }),
   ]);
+  const schedTime = sched?.time ?? "21:00";
   const lastDrive = runs.find((r) => r.target === "drive" && r.kind === "json");
   const lastOkDrive = runs.find((r) => r.target === "drive" && r.kind === "json" && r.ok);
-  const owner = user.role === "OWNER";
   const ladder = s.intervals;
 
   return (
@@ -97,35 +104,86 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {tab === "backup" && (
         <div className="grid gap-5 lg:grid-cols-2">
+          {owner && (
+            <Card title={<span className="flex items-center gap-2"><HardDrive className="h-4 w-4" /> Full database backup (.dump)</span>}>
+              <div className="space-y-3 text-sm">
+                <p className="text-muted">One file with everything: the question bank, all progress, settings and accounts. Restore it with <code>scripts\db.ps1 restore &lt;file&gt;</code> (GUIDE.md section 3). Picture files are separate (<code>.localdb\storage</code>).</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a href="/api/backup/dump" className="btn btn-violet btn-sm"><Download className="h-4 w-4" /> Make & download a dump now</a>
+                  <span className="text-xs text-muted">Takes a few seconds; a copy is also kept in <code>backups\</code> (newest 14).</span>
+                </div>
+                {dumps.length > 0 && (
+                  <div>
+                    <div className="label">Dumps on this PC</div>
+                    <ul className="space-y-1">
+                      {dumps.slice(0, 5).map((d) => (
+                        <li key={d.name} className="flex items-center gap-2 text-xs">
+                          <span className="font-mono">{d.name}</span><span className="text-muted">{when(d.at)} · {mb(d.bytes)}</span>
+                          <a href={`/api/backup/dump?file=${d.name}`} className="ml-auto text-violet hover:underline">download</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="border-t border-line pt-3">
+                  <div className="mb-1 flex items-center gap-1.5 font-semibold"><CalendarClock className="h-4 w-4" /> Automatic daily backup</div>
+                  {!sched?.supported ? (
+                    <p className="text-xs text-muted">Scheduling from here works on the Windows PC that runs the app.</p>
+                  ) : sched.exists ? (
+                    <p className="text-xs"><span className="text-ok">On: every day at {sched.time}.</span> <span className="text-muted">Next run {sched.nextRun ? when(new Date(sched.nextRun)) : "—"}{sched.lastRun ? ` · last run ${when(new Date(sched.lastRun))} (${sched.lastResult === "0" ? "OK" : `code ${sched.lastResult}`})` : ""}. If the PC is off then, it runs as soon as it is on. Keeps the newest 14 dumps{s.backup.driveEnabled && s.backup.driveDump && drive ? " and uploads the dump to Google Drive" : ""}.</span></p>
+                  ) : (
+                    <p className="text-xs text-warn">Not scheduled yet: choose a time and press Turn on.</p>
+                  )}
+                  {sched?.supported && (
+                    <form action="/api/backup/schedule" method="post" className="mt-2 flex items-end gap-2">
+                      <label className="text-xs">Time<input type="time" name="at" defaultValue={schedTime} className="input !w-28" /></label>
+                      <button className="btn btn-sm">{sched.exists ? "Change time" : "Turn on"}</button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
           <Card title={<span className="flex items-center gap-2"><Cloud className="h-4 w-4" /> Google Drive daily backup</span>}>
-            <div className="mb-3 rounded-lg bg-panel-2 px-3 py-2 text-sm">
-              {lastDrive ? (
+            <div className="mb-3 space-y-1.5 rounded-lg bg-panel-2 px-3 py-2 text-sm">
+              {owner && (lastDumpDrive ? (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {lastDumpDrive.ok ? <CheckCheck className="h-4 w-4 text-info" /> : <TriangleAlert className="h-4 w-4 text-bad" />}
+                  <b>Last database backup:</b> {lastOkDumpDrive ? <>{when(lastOkDumpDrive.createdAt)} <span className="text-muted">· {mb(lastOkDumpDrive.bytes)} · Google Drive</span></> : "never succeeded"}
+                  {!lastDumpDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDumpDrive.createdAt)} failed: {lastDumpDrive.message}</span>}
+                </span>
+              ) : <span className="block text-muted">No database dump in Drive yet.</span>)}
+              {(!owner || s.backup.driveJson) && (lastDrive ? (
                 <span className="flex flex-wrap items-center gap-1.5">
                   {lastDrive.ok ? <CheckCheck className="h-4 w-4 text-info" /> : <TriangleAlert className="h-4 w-4 text-bad" />}
-                  <b>Last backup:</b> {when(lastOkDrive?.createdAt ?? lastDrive.createdAt)} {lastOkDrive && <span className="text-muted">· {mb(lastOkDrive.bytes)} · Google Drive</span>}
+                  <b>Last JSON backup:</b> {when(lastOkDrive?.createdAt ?? lastDrive.createdAt)} {lastOkDrive && <span className="text-muted">· {mb(lastOkDrive.bytes)} · Google Drive</span>}
                   {!lastDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDrive.createdAt)} failed: {lastDrive.message}</span>}
                 </span>
-              ) : <span className="text-muted">No Drive backup yet.</span>}
+              ) : <span className="block text-muted">No JSON backup in Drive yet.</span>)}
             </div>
             {!driveConfigured() || !hasIntegrationKey() ? (
               <div className="space-y-1 text-sm">
                 <p className="text-warn">Not set up yet. Google Drive is free (your own account&apos;s 15 GB), but you need to create your own Google OAuth client once (about 10 minutes):</p>
                 <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
                   <li>console.cloud.google.com → new project → APIs & Services → enable <b>Google Drive API</b>.</li>
-                  <li>OAuth consent screen: External, add your Gmail as a test user, then <b>Publish app</b> (in “Testing” Google expires the access every 7 days).</li>
+                  <li>Google Auth Platform (OAuth consent screen): External, scope drive.file, then <b>Audience → Publish app</b>. In “Testing” Google blocks you with Error 403 access_denied unless you are a test user, and expires access every 7 days.</li>
                   <li>Credentials → Create OAuth client ID → Web application → redirect URI <code>{(process.env.APP_URL ?? "http://localhost:3000") + "/api/drive/callback"}</code>.</li>
                   <li>Put <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> and a long random <code>INTEGRATION_KEY</code> in <code>.env</code>, restart, then come back here and press Connect.</li>
                 </ol>
                 <p className="text-xs text-muted">Full steps: GUIDE.md → “Google Drive backup”. {!hasIntegrationKey() && "INTEGRATION_KEY is missing."}</p>
               </div>
             ) : !drive ? (
-              <a href="/api/drive/connect" className="btn btn-primary">Connect Google Drive</a>
+              <div className="space-y-2 text-sm">
+                <a href="/api/drive/connect" className="btn btn-primary">Connect Google Drive</a>
+                <p className="text-xs text-muted"><b className="text-warn">Google says “Access blocked … has not completed the Google verification process” (Error 403: access_denied)?</b> Your OAuth app is still in <i>Testing</i> and this Gmail is not a test user. In Google Cloud Console open <b>Google Auth Platform → Audience</b> and click <b>Publish app</b> (best: in Testing, access expires every 7 days), or add your Gmail under <b>Test users</b>. Then press Connect again. If Google then shows “Google hasn&apos;t verified this app”, it is your own app: click <i>Advanced → Go to … (unsafe)</i>.</p>
+              </div>
             ) : (
               <div className="space-y-3 text-sm">
                 <p className="flex items-center gap-1.5 text-ok"><Check className="h-4 w-4" /> Connected since {drive.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}. Files go to the Drive folder “CGL Prep OS backups” (newest 14 kept).</p>
                 <form action={saveBackupPrefs} className="space-y-2">
-                  <label className="flex items-center gap-2"><input type="checkbox" name="driveEnabled" defaultChecked={s.backup.driveEnabled} /> Daily backup on (runs with the 21:00 “SSC Prep daily backup” task)</label>
-                  {owner && <label className="flex items-center gap-2"><input type="checkbox" name="driveDump" defaultChecked={s.backup.driveDump} /> Also upload the full database dump (question bank included, about 14 MB)</label>}
+                  <label className="flex items-center gap-2"><input type="checkbox" name="driveEnabled" defaultChecked={s.backup.driveEnabled} /> Daily upload on (runs with the {schedTime} “SSC Prep daily backup” task)</label>
+                  {owner && <label className="flex items-center gap-2"><input type="checkbox" name="driveDump" defaultChecked={s.backup.driveDump} /> Upload the full database dump (everything: question bank, progress, accounts)</label>}
+                  {owner ? <label className="flex items-center gap-2"><input type="checkbox" name="driveJson" defaultChecked={s.backup.driveJson} /> Also upload the small JSON progress backup</label> : <input type="hidden" name="driveJson" value="on" />}
                   <button className="btn btn-sm">Save</button>
                 </form>
                 <div className="flex flex-wrap gap-2"><DriveNow /><form action={disconnectDrive}><button className="btn btn-sm text-bad">Disconnect</button></form></div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { driveUsers, runDriveBackup } from "@/lib/drive-backup";
+import { driveUsers, runDriveNow } from "@/lib/drive-backup";
 
 /**
  * POST (signed in): back up now.
@@ -10,13 +10,13 @@ import { driveUsers, runDriveBackup } from "@/lib/drive-backup";
 export async function POST() {
   const user = await apiUser();
   if (!user) return NextResponse.json({ ok: false, message: "unauthorised" }, { status: 401 });
-  return NextResponse.json(await runDriveBackup(user));
+  return NextResponse.json(await runDriveNow(user));
 }
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const out = [];
-  for (const u of await driveUsers()) out.push({ user: u.email, ...(await runDriveBackup(u)) });
+  for (const u of await driveUsers()) out.push({ user: u.email, ...(await runDriveNow(u)) });
   return NextResponse.json({ ran: out.length, out });
 }

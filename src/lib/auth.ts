@@ -96,7 +96,7 @@ export type UserSettings = {
   silentTimer?: boolean;
   targetScore?: number; // Tier-II Paper-I target (out of 390)
   bufferDays?: number; // days before the exam kept free for pure revision (pacing)
-  backup?: { driveEnabled?: boolean; driveDump?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
+  backup?: { driveEnabled?: boolean; driveDump?: boolean; driveJson?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
   lastJsonBackupAt?: string;
   lastJsonBackupAttempts?: number;
 };
@@ -119,7 +119,7 @@ export const DEFAULT_SETTINGS = {
   dayTypes: {} as Record<string, DayType>,
   silentTimer: false,
   targetScore: 340,
-  backup: { driveEnabled: false, driveDump: true, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
+  backup: { driveEnabled: false, driveDump: true, driveJson: true, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
 };
 
 export type Settings = ReturnType<typeof settingsOf>;

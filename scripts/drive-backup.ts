@@ -17,10 +17,13 @@ async function main() {
   if (!users.length) console.log("No user has Google Drive backup switched on.");
   let failed = false;
   for (const u of users) {
-    const r = await runDriveBackup(u);
-    console.log(`${u.email}: ${r.message}`);
-    failed ||= !r.ok;
-    if (dump && u.role === "OWNER" && settingsOf(u).backup.driveDump) {
+    const s = settingsOf(u);
+    if (s.backup.driveJson || u.role !== "OWNER") {
+      const r = await runDriveBackup(u);
+      console.log(`${u.email}: ${r.message}`);
+      failed ||= !r.ok;
+    }
+    if (dump && u.role === "OWNER" && s.backup.driveDump) {
       const ok = await runDriveDump(u.id, path.basename(dump), await readFile(dump));
       console.log(`${u.email}: database dump ${ok ? "uploaded" : "FAILED"}`);
       failed ||= !ok;

@@ -86,6 +86,9 @@ database isn't running, the task starts it for the backup and stops it again.
   `.localdb\storage`.
 * Restoring was tested on 13 Dec 2026: all 29 tables came back with identical row counts. Re-check any time with
   `scripts\db.ps1 verify`.
+* In the app, *Settings → Backup & restore → Full database backup* shows whether the task is on, its next run and
+  last result, lets you change the time, and has **Make & download a dump now** plus download links for the dumps
+  already in `backups\` (owner account only).
 * See the task in *Task Scheduler → Task Scheduler Library*. Change the time with
   `scripts\db.ps1 schedule -At 07:30`; remove it with `scripts\db.ps1 unschedule`.
 
@@ -112,19 +115,24 @@ only the `drive.file` permission, so it can see the files it made and nothing el
 
 1. Go to <https://console.cloud.google.com/>, create a project (any name), then *APIs & Services → Library* and
    enable **Google Drive API**.
-2. *APIs & Services → OAuth consent screen*: User type **External**, fill in the app name and your e-mail, add the
-   scope `.../auth/drive.file`. Under *Audience/Publishing status* click **Publish app** (otherwise Google expires
-   the connection every 7 days). Google shows an "unverified app" warning when you connect: it is your own app,
-   click *Advanced → Go to …*.
+2. *Google Auth Platform* (older menus: *APIs & Services → OAuth consent screen*): Audience **External**, fill in
+   the app name and your e-mail, add the scope `.../auth/drive.file`. Then open **Audience** and click
+   **Publish app → Confirm**. Do not skip this:
+   * while the app is in *Testing*, Google blocks every account that is not listed as a test user with
+     **"Access blocked: … has not completed the Google verification process" (Error 403: access_denied)**;
+   * and even for test users the connection expires every 7 days.
+
+   `drive.file` is a non-sensitive scope, so publishing needs no review by Google. When you connect, Google may
+   show "Google hasn't verified this app": it is your own app, click *Advanced → Go to … (unsafe)*.
 3. *APIs & Services → Credentials → Create credentials → OAuth client ID*, type **Web application**, authorised
    redirect URI `http://localhost:3000/api/drive/callback`.
 4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and add
    `INTEGRATION_KEY` (any random 24+ characters; the command is in `.env.example`). Restart `npm run local`.
-5. In the app: *Settings → Backup → Connect Google Drive*, allow access, and switch **Daily Drive backup** on.
-   *Back up now* tests it at once. The status line shows the last backup, like WhatsApp's chat backup.
+5. In the app: *Settings → Backup & restore → Connect Google Drive*, allow access, tick **Daily upload on** and
+   **Upload the full database dump** (untick the JSON backup if you only want the dump), and Save.
+   *Back up now* makes a fresh dump and uploads it at once. The status line shows the last backup, like WhatsApp's.
 
-The 21:00 Windows task then uploads your JSON backup and, if *Also upload the database dump* is on, the `.dump`
-file too. If the PC was off at 21:00, it runs when the PC is next on. If you change `INTEGRATION_KEY` or Google
+The daily Windows task then makes the `.dump`, keeps the newest 14 in `backups\`, and uploads it to Drive. If the PC was off at 21:00, it runs when the PC is next on. If you change `INTEGRATION_KEY` or Google
 revokes access, the status line says so: click *Connect Google Drive* again.
 
 ## 3. Setting it up on another PC (from GitHub)

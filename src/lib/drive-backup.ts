@@ -27,9 +27,40 @@ export async function runDriveDump(userId: string, fileName: string, body: Buffe
     await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: true, bytes: body.length, fileName } });
     return true;
   } catch (e) {
-    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: false, fileName, message: (e as Error).message.slice(0, 300) } });
+    const m = (e as Error).message;
+    const msg = /invalid_grant/.test(m) ? "Google access expired or was revoked: reconnect Google Drive in Settings." : m;
+    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: false, fileName, message: msg.slice(0, 300) } });
     return false;
   }
+}
+
+/** "Back up now": a fresh database dump (owner, if "upload the dump" is on) and/or the JSON backup (if on). */
+export async function runDriveNow(user: { id: string; email: string; name: string | null; role: string; settings: unknown }) {
+  const s = settingsOf(user);
+  const parts: string[] = [];
+  let ok = true;
+  if (user.role === "OWNER" && s.backup.driveDump) {
+    try {
+      const { makeDump } = await import("./dump");
+      const d = await makeDump();
+      const { readFile } = await import("fs/promises");
+      const up = await runDriveDump(user.id, d.name, await readFile(d.file));
+      parts.push(up ? `Database dump ${d.name} (${(d.bytes / 1024 / 1024).toFixed(1)} MB) uploaded` : "Database dump upload failed: see Recent backup runs");
+      ok &&= up;
+    } catch (e) {
+      const msg = (e as Error).message;
+      await db.backupRun.create({ data: { userId: user.id, target: "drive", kind: "dump", ok: false, message: msg.slice(0, 300) } });
+      parts.push(`Database dump failed: ${msg}`);
+      ok = false;
+    }
+  }
+  if (s.backup.driveJson || user.role !== "OWNER") {
+    const r = await runDriveBackup(user);
+    parts.push(r.ok ? `JSON: ${r.message}` : `JSON failed: ${r.message}`);
+    ok &&= r.ok;
+  }
+  if (!parts.length) return { ok: false, message: "Nothing to upload: tick the database dump or the JSON backup and save." };
+  return { ok, message: parts.join(" · ") };
 }
 
 /** All users who switched daily Drive backup on and have a connection. */
