@@ -175,7 +175,7 @@ export type PublicOption = { key: string; text: string };
 export const practiceSelect = {
   id: true, code: true, text: true, options: true, hint: true, hasDiagram: true, imageKey: true,
   examRaw: true, examYear: true, examShift: true, sourcePage: true, bookNumber: true, sourceSection: true,
-  difficulty: true, language: true, documentId: true,
+  difficulty: true, language: true, documentId: true, examTier: true,
   subject: { select: { code: true, name: true } },
   chapter: { select: { id: true, name: true } },
   patterns: { select: { pattern: { select: { id: true, name: true, slug: true } } } },

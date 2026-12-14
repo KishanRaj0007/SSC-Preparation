@@ -10,8 +10,11 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
   const { id } = await params;
   const s = await db.practiceSession.findFirst({ where: { id, userId: user.id } });
   if (!s) notFound();
+  const st = settingsOf(user);
+  const f = (s.filters ?? {}) as { hardcap?: string; silent?: boolean; total?: number; offset?: number; limit?: number; query?: string };
   return (
     <PracticePlayer sessionId={s.id} title={s.title} ids={s.questionIds} startAt={s.position >= s.questionIds.length ? 0 : s.position}
-      targetSec={settingsOf(user).targetSeconds as Record<string, number>} timed={s.timed} />
+      targetSec={st.targetSeconds} targetSecT2={st.targetSecondsT2} timed={s.timed} hardCap={f.hardcap === "1"} silent={f.silent || st.silentTimer}
+      nextBatch={f.total && f.total > (f.offset ?? 0) + s.questionIds.length && f.query ? `/practice/start?${f.query}&offset=${(f.offset ?? 0) + (f.limit ?? s.questionIds.length)}&after=${s.id}` : null} />
   );
 }

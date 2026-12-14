@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     : null;
   const body: Record<string, unknown> = {
     question: q,
-    state: state ? { attempts: state.attempts, color: state.color, bookmarked: state.bookmarked, dueAt: state.dueAt, mastered: state.mastered } : null,
+    state: state ? { attempts: state.attempts, color: state.color, bookmarked: state.bookmarked, bookmarkTags: state.bookmarkTags, dueAt: state.dueAt, mastered: state.mastered, inBank: state.inBank, retired: !!state.retiredAt, longMethod: state.longMethod } : null,
     note: note?.body ?? "",
     pageImage: page?.imageKey ? await readUrl(page.imageKey) : null,
     diagram: q.imageKey ? await readUrl(q.imageKey) : null,

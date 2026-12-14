@@ -39,7 +39,7 @@ export type MockResponse = { key: string | null; timeMs: number; marked: boolean
 export type MockState = { sec?: number; secEndsAt?: number; pausedAt?: number | null; pausedMs?: number };
 
 export const FULL_KINDS = ["tier1", "tier2"];
-export const KIND_LABEL: Record<string, string> = { tier1: "Tier-I", tier2: "Tier-II", sectional: "Sectional", custom: "Custom", errors: "Error mock", retake: "Retake", paper: "Paper" };
+export const KIND_LABEL: Record<string, string> = { tier1: "Tier-I", tier2: "Tier-II", sectional: "Sectional", custom: "Custom", errors: "Error mock", retake: "Retake", paper: "Official paper (timed)" };
 
 const usable: Prisma.QuestionWhereInput = {
   duplicateOfId: null, correctKey: { not: null }, answerStatus: { notIn: ["NEEDS_REVIEW", "UNRESOLVED"] },

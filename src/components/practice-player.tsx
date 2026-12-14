@@ -1,7 +1,7 @@
 "use client";
 import {
-  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, ChevronDown, Eye, FileImage, Flag, Lightbulb, Pause, Play,
-  Plus, SkipForward, StickyNote, X,
+  Archive, ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarPlus, Check, ChevronDown, Copy, EyeOff, Eye, FileImage, Flag, Lightbulb, NotebookPen, Pause, Play,
+  Plus, SkipForward, StickyNote, Timer, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +14,7 @@ type Q = {
   examYear: number | null; sourcePage: number | null; bookNumber: number | null; sourceSection: string | null;
   subject: { code: string; name: string }; chapter: { id: string; name: string } | null;
   patterns: { pattern: { id: string; name: string; slug: string } }[];
-  answerStatus: string; textStatus: string; optionsStatus: string;
+  answerStatus: string; textStatus: string; optionsStatus: string; examTier: number | null;
 };
 type Sol = {
   correctKey: string | null; answerNote: string | null; solution: string | null; shortMethod: string | null; altSolution: string | null;
@@ -22,8 +22,11 @@ type Sol = {
   theory: { theory: { id: string; title: string; kind: string; body: string; slug: string } }[];
   patterns: { pattern: { id: string; name: string; slug: string; approach: string; shortcuts: string; traps: string } }[];
 };
-type Loaded = { question: Q; state: { attempts: number; color: string; bookmarked: boolean } | null; note: string; pageImage: string | null; diagram: string | null; solution?: Sol };
-type Result = { correct: boolean | null; selected: string | null; timeMs: number; outcome?: { color: string; dueAt: string; intervalDays: number; needsSpeed: boolean } | null };
+type QState = { attempts: number; color: string; bookmarked: boolean; bookmarkTags?: string[]; inBank?: boolean; retired?: boolean; longMethod?: boolean };
+type Loaded = { question: Q; state: QState | null; note: string; pageImage: string | null; diagram: string | null; solution?: Sol };
+type ErrInfo = { id: string; severity: string; resolved: boolean; relapsed: boolean } | null;
+type Result = { correct: boolean | null; selected: string | null; timeMs: number; capped?: boolean; error?: ErrInfo; outcome?: { color: string; dueAt: string; intervalDays: number; needsSpeed: boolean } | null };
+const BOOKMARK_TAGS = ["Good Shortcut", "Tricky Concept", "Calculation Heavy", "Revise Before Exam", "Disputed Key"];
 
 const ERR = [
   ["CONCEPT", "Concept unclear"], ["FORMULA_FORGOTTEN", "Formula forgotten"], ["RULE_FORGOTTEN", "Rule forgotten"],
@@ -38,10 +41,14 @@ async function post(url: string, body: unknown) {
   return r.json();
 }
 
-export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
-  sessionId: string; title: string; ids: string[]; startAt: number; targetSec: Record<string, number>; timed: boolean;
+export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec, targetSecT2, hardCap, silent: silent0, nextBatch }: {
+  sessionId: string; title: string; ids: string[]; startAt: number; targetSec: Record<string, number>; targetSecT2: Record<string, number>; timed: boolean;
+  hardCap?: boolean; silent?: boolean; nextBatch?: string | null;
 }) {
-  const [idx, setIdx] = useState(Math.min(startAt, ids.length - 1));
+  const [ids, setIds] = useState(ids0);
+  const [silent, setSilent] = useState(!!silent0);
+  const [injected, setInjected] = useState<Record<string, string>>({});
+  const [idx, setIdx] = useState(Math.min(startAt, ids0.length - 1));
   const [cache, setCache] = useState<Record<string, Loaded>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [marked, setMarked] = useState<Record<string, boolean>>({});
@@ -107,7 +114,7 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
   }, [ids, results]);
   const spent = () => (paused ? accRef.current : accRef.current + (Date.now() - startRef.current));
 
-  const submit = useCallback(async (key: string | null) => {
+  const submit = useCallback(async (key: string | null, capped = false) => {
     if (res || busy || !cur) return;
     setBusy(true); setErr(null);
     const timeMs = spent();
@@ -115,7 +122,7 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
       const out = await post("/api/attempts", {
         questionId: id, sessionId, selectedKey: key, timeMs, confidence: conf, guessed, hintUsed, position: idx + 1,
       });
-      setResults((r) => ({ ...r, [id]: { correct: out.correct, selected: key, timeMs, outcome: out.outcome } }));
+      setResults((r) => ({ ...r, [id]: { correct: out.correct, selected: key, timeMs, outcome: out.outcome, error: out.error, capped } }));
       setCache((c) => ({ ...c, [id]: { ...c[id], solution: out.solution } }));
     } catch (e) {
       setErr(String(e));
@@ -157,9 +164,24 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
 
   const done = Object.keys(results).length;
   const correct = Object.values(results).filter((r) => r.correct).length;
-  const target = (targetSec[cur?.question.subject.code ?? ""] ?? 45) * 1000;
+  const target = ((cur?.question.examTier === 2 ? targetSecT2 : targetSec)[cur?.question.subject.code ?? ""] ?? 45) * 1000;
 
-  if (finished) return <Summary title={title} ids={ids} results={results} onBack={() => setFinished(false)} />;
+  // hard cap: when the target time is reached the question locks and whatever is selected is submitted
+  useEffect(() => {
+    if (hardCap && !res && !paused && cur && elapsed >= target && !busy) submit(sel, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed]);
+
+  const similar = async () => {
+    try {
+      const out = await post(`/api/practice/${sessionId}/similar`, { questionId: id });
+      if (!out.ids.length) { setErr("No unseen questions of this pattern or chapter are left."); return; }
+      setIds((x) => [...x.slice(0, idx + 1), ...out.ids, ...x.slice(idx + 1)]);
+      setInjected((m) => ({ ...m, [id]: `${out.ids.length} similar (${out.basis}) added next` }));
+    } catch (e) { setErr(String(e)); }
+  };
+
+  if (finished) return <Summary title={title} ids={ids} results={results} onBack={() => setFinished(false)} nextBatch={nextBatch} />;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
@@ -171,8 +193,10 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
             <div className="truncate text-sm font-semibold">{title}</div>
             <div className="text-[11px] text-faint">Q {idx + 1} of {ids.length} · {done} answered · {correct} correct</div>
           </div>
-          <div className={cx("rounded-lg px-2.5 py-1 font-mono text-sm tabular-nums", !res && elapsed > target ? "bg-bad/15 text-bad" : "bg-panel-2 text-text")} title={`Target ${target / 1000}s`}>
-            {fmtTime(res ? res.timeMs : elapsed)}<span className="text-faint"> / {target / 1000}s</span>
+          {hardCap && <span className="chip chip-red" title="The question locks at the target time"><Timer size={11} /> hard cap</span>}
+          <button className="btn btn-ghost btn-sm" onClick={() => setSilent((x) => !x)} title={silent ? "Show the timer" : "Silent timer: hide the running clock"}>{silent ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+          <div className={cx("rounded-lg px-2.5 py-1 font-mono text-sm tabular-nums", !res && elapsed > target ? "bg-bad/15 text-bad" : "bg-panel-2 text-text")} title={`Target ${target / 1000}s${cur?.question.examTier === 2 ? " (Tier-II pace)" : " (Tier-I pace)"}`}>
+            {res || !silent ? fmtTime(res ? res.timeMs : elapsed) : "•:••"}<span className="text-faint"> / {target / 1000}s</span>
           </div>
           {!res && <button className="btn btn-ghost btn-sm" onClick={togglePause} title="Pause (space)">{paused ? <Play size={14} /> : <Pause size={14} />}</button>}
           <button className="btn btn-ghost btn-sm xl:hidden" onClick={() => setPalette((p) => !p)}>Palette <ChevronDown size={14} /></button>
@@ -238,7 +262,7 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
                 </div>
               </div>
             ) : (
-              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} />
+              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} onSimilar={similar} injected={injected[id]} />
             )}
 
             {showPage && cur.pageImage && (
@@ -282,24 +306,38 @@ export function PracticePlayer({ sessionId, title, ids, startAt, targetSec }: {
   );
 }
 
-function Feedback({ q, res, onNext, onShowPage, target }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number }) {
+function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number; onSimilar: () => void; injected?: string }) {
   const sol = q.solution;
   const [cat, setCat] = useState<string | null>(null);
   const [why, setWhy] = useState("");
+  const [trap, setTrap] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const [note, setNote] = useState(q.note ?? "");
   const [bm, setBm] = useState(!!q.state?.bookmarked);
+  const [tags, setTags] = useState<string[]>(q.state?.bookmarkTags ?? []);
+  const [bank, setBank] = useState(!!q.state?.inBank);
+  const [retired, setRetired] = useState(!!q.state?.retired);
+  const [longM, setLongM] = useState(!!q.state?.longMethod);
   const [showAlt, setShowAlt] = useState(false);
   const wrong = res.correct === false || res.selected == null;
+  const [errOpen, setErrOpen] = useState(wrong);
 
   const saveErr = async () => {
     if (!cat) return;
-    await post("/api/qa", { action: "error", questionId: q.question.id, category: cat, note: why });
-    setSaved("Logged in your Error Notebook");
+    await post("/api/qa", { action: "error", questionId: q.question.id, category: cat, note: why, remember: why, trap, origin: "manual" });
+    setSaved("Saved in your Error Notebook");
   };
   const saveNote = async () => { await post("/api/qa", { action: "note", questionId: q.question.id, body: note }); setSaved("Note saved"); };
-  const toggleBm = async () => { const r = await post("/api/qa", { action: "bookmark", questionId: q.question.id }); setBm(r.bookmarked); };
+  const toggleBm = async () => { const r = await post("/api/qa", { action: "bookmark", questionId: q.question.id }); setBm(r.bookmarked); if (!r.bookmarked) setTags([]); };
+  const toggleTag = async (t: string) => {
+    const next = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
+    const r = await post("/api/qa", { action: "bookmark", questionId: q.question.id, tags: next });
+    setTags(r.tags); setBm(r.bookmarked);
+  };
   const card = async () => { await post("/api/qa", { action: "flashcard", questionId: q.question.id }); setSaved("Flashcard created"); };
+  const addBank = async () => { await post("/api/qa", { action: "bank", questionId: q.question.id }); setBank(true); setSaved("In your revision bank: back in 60 days, then every 60 days"); };
+  const retire = async () => { const r = await post("/api/qa", { action: "retire", questionId: q.question.id }); setRetired(r.retired); setSaved(r.retired ? "Retired: it will not come back in revision" : "Back in revision"); };
+  const longMethod = async () => { const r = await post("/api/qa", { action: "long-method", questionId: q.question.id }); setLongM(r.longMethod); setSaved(r.longMethod ? "Queued for the speed drill until you solve it in time" : "Long-method flag removed"); };
 
   const pat = sol?.patterns[0]?.pattern;
   return (
@@ -307,10 +345,23 @@ function Feedback({ q, res, onNext, onShowPage, target }: { q: Loaded; res: Resu
       <div className={cx("flex flex-wrap items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold",
         res.correct ? "bg-ok/12 text-ok" : res.correct === null && res.selected ? "bg-info/12 text-info" : "bg-bad/12 text-bad")}>
         {res.correct ? <Check size={16} /> : <X size={16} />}
-        {res.correct ? "Correct" : res.selected == null ? "Marked as unsolved" : res.correct === null ? "Recorded — this question has no confirmed answer key" : "Incorrect"}
+        {res.capped ? "Time cap reached · " : ""}{res.correct ? "Correct" : res.selected == null ? "Marked as unsolved" : res.correct === null ? "Recorded: this question has no confirmed answer key" : "Incorrect"}
         <span className="font-normal text-muted">· {fmtTime(res.timeMs)}{res.correct && res.timeMs > target * 1.5 ? " (slow — speed drill queued)" : ""}</span>
         {res.outcome && <span className="ml-auto text-xs font-normal text-muted">next review {relDays(res.outcome.intervalDays)}</span>}
       </div>
+      {res.error && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <NotebookPen size={13} className="text-violet" />
+          {res.error.resolved ? <span className="text-ok">Error Notebook: proven fixed, marked green.</span>
+            : <span>Error Notebook: <b className={res.error.severity === "red" ? "text-bad" : "text-warn"}>{res.error.severity}</b>{res.error.relapsed ? " (relapsed)" : ""}. {wrong ? "Added automatically; tag the reason below." : "Kept open until you prove it with clean answers."}</span>}
+        </div>
+      )}
+      {wrong && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet/30 bg-violet/5 px-3 py-2 text-sm">
+          <Copy size={14} className="text-violet" />
+          {injected ? <span className="text-ok">{injected}</span> : <><span className="flex-1">Check it stuck: try 2 unseen PYQs of the same pattern right now.</span><button className="btn btn-violet btn-sm" onClick={onSimilar}>Test me on 2 similar</button></>}
+        </div>
+      )}
 
       {sol?.answerNote && <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">{sol.answerNote}</div>}
       {sol?.reviewNote && <div className="rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-xs text-muted">⚠ Verification note: {sol.reviewNote}</div>}
@@ -344,20 +395,24 @@ function Feedback({ q, res, onNext, onShowPage, target }: { q: Loaded; res: Resu
         ) : null}
       </div>
 
-      {wrong && (
-        <div className="rounded-xl border hairline p-3">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Why did this go wrong?</div>
-          <div className="flex flex-wrap gap-1.5">
+      <div className="rounded-xl border hairline p-3">
+        <button className="flex w-full items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted" onClick={() => setErrOpen((o) => !o)}>
+          <NotebookPen size={13} /> {wrong ? "Why did this go wrong?" : "Add to Error Notebook with your own reason"} <ChevronDown size={13} className="ml-auto" />
+        </button>
+        {errOpen && <>
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {ERR.map(([k, l]) => <button key={k} onClick={() => setCat(k)} className={cx("chip cursor-pointer", cat === k && "chip-red")}>{l}</button>)}
+            <button onClick={() => setCat("OTHER")} className={cx("chip cursor-pointer", cat === "OTHER" && "chip-red")}>Other</button>
           </div>
           {cat && (
-            <div className="mt-2 flex gap-2">
-              <input className="input" placeholder="What should you remember next time? (optional)" value={why} onChange={(e) => setWhy(e.target.value)} />
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <input className="input" placeholder="My fix: what to do next time" value={why} onChange={(e) => setWhy(e.target.value)} />
+              <input className="input" placeholder="Trap: what fooled me (optional)" value={trap} onChange={(e) => setTrap(e.target.value)} />
               <button className="btn btn-violet btn-sm" onClick={saveErr}>Save</button>
             </div>
           )}
-        </div>
-      )}
+        </>}
+      </div>
 
       <details className="rounded-xl border hairline p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted"><StickyNote size={13} /> Personal note</summary>
@@ -365,9 +420,16 @@ function Feedback({ q, res, onNext, onShowPage, target }: { q: Loaded; res: Resu
         <button className="btn btn-ghost btn-sm mt-2" onClick={saveNote}>Save note</button>
       </details>
 
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted">Bookmark as:</span>
+        {BOOKMARK_TAGS.map((t) => <button key={t} onClick={() => toggleTag(t)} className={cx("chip cursor-pointer", tags.includes(t) && "chip-violet")}>{t}</button>)}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-ghost btn-sm" onClick={toggleBm}>{bm ? <BookmarkCheck size={14} className="text-violet" /> : <Bookmark size={14} />} {bm ? "Bookmarked" : "Bookmark"}</button>
         <button className="btn btn-ghost btn-sm" onClick={card}><Plus size={14} /> Flashcard</button>
+        <button className="btn btn-ghost btn-sm" onClick={addBank} disabled={bank} title="Puts it on the 60-day loop of the revision ladder"><CalendarPlus size={14} /> {bank ? "In revision bank" : "Add to revision bank"}</button>
+        {res.correct && <button className={cx("btn btn-ghost btn-sm", longM && "border-warn text-warn")} onClick={longMethod} title="Solved, but with a long method: practise it again in the speed drill"><Timer size={14} /> {longM ? "Long method ✓" : "Solved via long method"}</button>}
+        <button className="btn btn-ghost btn-sm" onClick={retire} title="Mastered for good: stop showing it in revision (undo any time)"><Archive size={14} /> {retired ? "Retired (undo)" : "Retire"}</button>
         {q.pageImage && <button className="btn btn-ghost btn-sm" onClick={onShowPage}><Eye size={14} /> Original page</button>}
         <Link href={`/questions/${q.question.id}`} className="btn btn-ghost btn-sm">Details & history</Link>
         {saved && <span className="text-xs text-ok">{saved}</span>}
@@ -377,7 +439,7 @@ function Feedback({ q, res, onNext, onShowPage, target }: { q: Loaded; res: Resu
   );
 }
 
-function Summary({ title, ids, results, onBack }: { title: string; ids: string[]; results: Record<string, Result>; onBack: () => void }) {
+function Summary({ title, ids, results, onBack, nextBatch }: { title: string; ids: string[]; results: Record<string, Result>; onBack: () => void; nextBatch?: string | null }) {
   const r = Object.values(results);
   const c = r.filter((x) => x.correct).length;
   const w = r.filter((x) => x.correct === false).length;
@@ -400,7 +462,8 @@ function Summary({ title, ids, results, onBack }: { title: string; ids: string[]
         <p className="mt-4 text-sm text-muted">Time {fmtTime(t)} · avg {r.length ? Math.round(t / r.length / 1000) : 0}s per question. Every attempt is saved and scheduled for revision.</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button className="btn btn-ghost" onClick={onBack}>Back to questions</button>
-          {wrongIds.length > 0 && <Link className="btn btn-violet" href={`/practice/start?mode=weak`}>Practise weak questions</Link>}
+          {wrongIds.length > 0 && <Link className="btn btn-violet" href={`/errors`}>Review mistakes in the Error Notebook</Link>}
+          {nextBatch && <a className="btn btn-violet" href={nextBatch}>Next batch →</a>}
           <Link className="btn btn-primary" href="/">Command Centre</Link>
         </div>
       </div>

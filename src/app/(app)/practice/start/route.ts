@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { errorWhere } from "@/lib/error-query";
 import { buildWhere, endOfToday, filterQuery, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
 
 const SUBJ: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
@@ -19,6 +20,8 @@ export async function GET(req: NextRequest) {
   const rawLimit = sp.get("limit");
   const limit = rawLimit === "all" ? 1000 : Math.min(Number(rawLimit ?? (mode === "revision" ? 1000 : 25)) || 25, 1000);
   const offset = Math.max(0, Number(sp.get("offset") ?? 0) || 0);
+  // a "next batch" excludes everything already served in the chain, so it must not also skip by offset
+  const skip = sp.get("after") ? 0 : offset;
   const f = parseFilter(sp);
   let ids: string[] = [];
   let title = "Practice";
@@ -34,6 +37,7 @@ export async function GET(req: NextRequest) {
     const dueWhere: Prisma.QuestionStateWhereInput =
       scope === "overdue" ? { dueAt: { lt: startOfToday() } }
       : scope === "today" ? { dueAt: { gte: startOfToday(), lte: endOfToday() } }
+      : scope === "ahead" ? { dueAt: { gt: endOfToday(), lte: new Date(endOfToday().getTime() + 14 * 864e5) } }
       : { dueAt: { lte: endOfToday() } };
     const where: Prisma.QuestionStateWhereInput = {
       userId: user.id, suspended: false, retiredAt: null, ...dueWhere,
@@ -43,9 +47,21 @@ export async function GET(req: NextRequest) {
     const due = await db.questionState.findMany({ where, orderBy: [{ dueAt: "asc" }], select: { questionId: true, color: true } });
     total = due.length;
     const rank = { red: 0, yellow: 1, green: 2, none: 3 } as Record<string, number>;
-    ids = due.sort((a, b) => (rank[a.color] ?? 3) - (rank[b.color] ?? 3)).map((d) => d.questionId).slice(0, limit);
-    const bits = [sev === "red" ? "red only" : sev === "ry" ? "red + yellow" : "", scope === "overdue" ? "overdue" : scope === "today" ? "due today" : "", f.subjects?.map((x) => SUBJ[x]).join(" + ") ?? ""].filter(Boolean);
+    // pull-ahead keeps the soonest first; otherwise red → yellow → rest, oldest first within each
+    ids = (scope === "ahead" ? due : due.sort((a, b) => (rank[a.color] ?? 3) - (rank[b.color] ?? 3))).map((d) => d.questionId).slice(0, limit);
+    const bits = [sev === "red" ? "red only" : sev === "ry" ? "red + yellow" : "", scope === "overdue" ? "overdue" : scope === "today" ? "due today" : scope === "ahead" ? "pulled ahead" : "", f.subjects?.map((x) => SUBJ[x]).join(" + ") ?? ""].filter(Boolean);
     title = `Revision${bits.length ? ` — ${bits.join(" · ")}` : ""} (${ids.length} of ${total})`;
+  } else if (mode === "errors" && sp.has("eq")) {
+    // exactly what the Error Notebook filter shows (red first, most-missed first)
+    const esp: Record<string, string[]> = {};
+    for (const [k, v] of new URLSearchParams(sp.get("eq") ?? "")) (esp[k] ??= []).push(v);
+    const w = errorWhere(user.id, esp);
+    const rows = await db.errorEntry.findMany({
+      where: { ...w, question: { ...(w.question as object), textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } } },
+      orderBy: [{ severity: "asc" }, { wrongCount: "desc" }, { updatedAt: "desc" }], take: limit, select: { questionId: true },
+    });
+    ids = rows.map((r) => r.questionId);
+    title = `Error drill (${ids.length})`;
   } else if (mode === "speed") {
     const slow = await db.questionState.findMany({
       where: { userId: user.id, needsSpeed: true, lastCorrect: true, ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}) },
@@ -81,7 +97,7 @@ export async function GET(req: NextRequest) {
       const st = await db.questionState.findMany({
         where: { userId: user.id, attempts: { gt: 0 }, question: where },
         orderBy: sort === "slowest" ? [{ avgTimeMs: "desc" }] : [{ wrong: "desc" }, { lapses: "desc" }],
-        skip: offset, take: limit, select: { questionId: true },
+        skip, take: limit, select: { questionId: true },
       });
       ids = st.map((s) => s.questionId);
       total = await db.questionState.count({ where: { userId: user.id, attempts: { gt: 0 }, question: where } });
@@ -90,7 +106,7 @@ export async function GET(req: NextRequest) {
         sort === "newest" ? [{ examDate: { sort: "desc", nulls: "last" } }, { examYear: { sort: "desc", nulls: "last" } }, { bookNumber: "asc" }]
         : sort === "paper" ? [{ subject: { order: "asc" } }, { bookNumber: "asc" }, { code: "asc" }]
         : [{ subject: { order: "asc" } }, { chapter: { order: "asc" } }, { sourceSection: "asc" }, { bookNumber: "asc" }, { code: "asc" }];
-      const rows = await db.question.findMany({ where, select: { id: true }, orderBy, skip: offset, take: limit });
+      const rows = await db.question.findMany({ where, select: { id: true }, orderBy, skip, take: limit });
       ids = rows.map((r) => r.id);
     }
     if (f.paper) title = `${f.paper}${f.subject ? ` · ${SUBJ[f.subject]}` : ""}`;

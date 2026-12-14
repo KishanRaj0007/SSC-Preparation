@@ -13,7 +13,7 @@ const GRADES = [
 ] as const;
 
 /** Active-recall review: try to recall, reveal, then self-grade. Space reveals, 1–4 grade. */
-export function RecallDeck({ items: initial, type, doneHref }: { items: RecallItem[]; type: "theory" | "card"; doneHref: string }) {
+export function RecallDeck({ items: initial, type, doneHref, doneLabel }: { items: RecallItem[]; type: "theory" | "card"; doneHref: string; doneLabel?: string }) {
   const [items, setItems] = useState(initial);
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
@@ -53,7 +53,7 @@ export function RecallDeck({ items: initial, type, doneHref }: { items: RecallIt
         <RotateCcw className="mx-auto h-8 w-8 text-violet" />
         <h2 className="mt-3 font-display text-xl">Session complete</h2>
         <p className="mt-2 text-sm text-muted">{tally[0]} forgot · {tally[1]} hard · {tally[2]} good · {tally[3]} easy</p>
-        <Link href={doneHref} className="btn btn-primary mt-5">Done</Link>
+        <Link href={doneHref} className="btn btn-primary mt-5">{doneLabel ?? "Done"}</Link>
       </div>
     );
   }

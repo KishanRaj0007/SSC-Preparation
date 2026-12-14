@@ -132,3 +132,30 @@ export async function saveTemplateConfig(fd: FormData) {
   }
   redirect("/mocks?tab=templates");
 }
+
+/**
+ * Timed simulation of one official CGL shift (recorded in mock history as kind "paper").
+ * Sections follow the 2026 sectional timing; GA is absent because the source dataset has no GA papers.
+ */
+export async function startPaperMock(fd: FormData) {
+  const u = await requireUser();
+  const paper = String(fd.get("paper"));
+  const qs = await db.question.findMany({
+    where: { examRaw: paper, sourceSection: "dataset:ssc-all-exam", textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } },
+    select: { id: true, examTier: true, subject: { select: { code: true, order: true } } }, orderBy: { code: "asc" },
+  });
+  if (!qs.length) fail(new Error("No answerable questions in this paper."));
+  const tier2 = qs.some((q) => q.examTier === 2);
+  const T2MIN: Record<string, number> = { MATH: 30, REASONING: 30, ENGLISH: 40, GA: 20, COMPUTER: 15 };
+  const order = ["REASONING", "GA", "MATH", "ENGLISH", "COMPUTER"];
+  const t2order = ["MATH", "REASONING", "ENGLISH", "GA", "COMPUTER"];
+  const subjects = [...new Set(qs.map((q) => q.subject.code))].sort((a, b) => (tier2 ? t2order : order).indexOf(a) - (tier2 ? t2order : order).indexOf(b));
+  const layout = subjects.map((s) => ({ key: s.toLowerCase(), ids: qs.filter((q) => q.subject.code === s).map((q) => q.id) }));
+  const sections = subjects.map((s, i) => ({
+    key: s.toLowerCase(), name: NAMES[s], subject: s as SubjectCode, count: layout[i].ids.length,
+    marks: tier2 ? 3 : 2, negative: tier2 ? 1 : 0.5, minutes: tier2 ? T2MIN[s] : 15,
+  }));
+  const cfg: MockConfig = { durationMin: sections.reduce((a, s) => a + s.minutes, 0), sections, sectionLock: fd.get("lock") !== "off", noPause: true, layout };
+  const m = await buildMock(u.id, paper, cfg, { kind: "paper", questionIds: layout.flatMap((l) => l.ids), layout });
+  redirect(`/mocks/${m.id}`);
+}

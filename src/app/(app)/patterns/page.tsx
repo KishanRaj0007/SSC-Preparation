@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bar, Empty, PageHeader, SUBJECT_SHORT, SubjectDot, pct } from "@/components/ui";
+import { Bar, Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot, pct } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { patternStats } from "@/lib/stats";
 
@@ -15,7 +15,8 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <PageHeader kicker="Pattern intelligence" title="Patterns"
-        subtitle="A pattern is a recognisable question type with one solving approach. Mastery here is about the pattern — it never marks any question as completed." />
+        subtitle="A pattern is a recognisable question type with one solving approach. Mastery here is about the pattern; it never marks any question as completed." />
+      <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
       <div className="flex flex-wrap gap-2">
         <Link href="/patterns" className={`chip ${!subject ? "chip-violet" : ""}`}>All</Link>
         {Object.entries(SUBJECT_SHORT).map(([k, v]) => <Link key={k} href={`/patterns?subject=${k}`} className={`chip ${subject === k ? "chip-violet" : ""}`}>{v}</Link>)}
@@ -31,8 +32,9 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
                   <div><div className="font-medium">{p.name}</div><div className="text-xs text-muted">{p.chapter ?? "General"}</div></div>
                   <span className={`chip ${TONE[p.level.tone]}`}>{p.level.label}</span>
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-muted">
+                <div className="mt-3 grid grid-cols-4 gap-2 text-xs text-muted">
                   <div><b className="block text-sm text-text">{p.total}</b>PYQs linked</div>
+                  <div><b className="block text-sm text-text">{p.attempts}</b>attempts</div>
                   <div><b className="block text-sm text-text">{pct(p.coverage)}</b>attempted</div>
                   <div><b className="block text-sm text-text">{pct(p.accuracy)}</b>accuracy</div>
                 </div>

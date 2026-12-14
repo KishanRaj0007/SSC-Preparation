@@ -13,8 +13,8 @@ export const metadata = { title: "Pattern" };
 export default async function PatternPage({ params }: { params: Promise<{ slug: string }> }) {
   const user = await requireUser();
   const { slug } = await params;
-  const p = await db.pattern.findUnique({
-    where: { slug },
+  const p = await db.pattern.findFirst({
+    where: { OR: [{ slug }, { id: slug }] },
     include: {
       subject: true, chapter: true, parent: { select: { slug: true, name: true } },
       variations: { select: { slug: true, name: true, frequency: true } },
@@ -31,10 +31,19 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="space-y-5">
       <PageHeader kicker={`${SUBJECT_SHORT[p.subject.code]} · ${p.chapter?.name ?? "General"}${p.parent ? ` · variation of ${p.parent.name}` : ""}`} title={p.name} subtitle={p.description}
-        actions={<Link prefetch={false} href={`/practice/start?mode=pattern&pattern=${p.id}&limit=20`} className="btn btn-primary"><Play className="h-4 w-4" /> Practise this pattern</Link>} />
+        actions={
+          <form action="/practice/start" className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="mode" value="pattern" /><input type="hidden" name="pattern" value={p.id} />
+            <select name="status" defaultValue={stat && stat.attempted >= stat.total ? "" : "unattempted"} className="input !w-auto !py-1.5 text-sm" aria-label="Which questions">
+              <option value="unattempted">Not attempted yet</option><option value="">All (re-attempt included)</option><option value="incorrect">Last attempt wrong</option><option value="red">Red only</option><option value="errors">Open in Error Notebook</option>
+            </select>
+            <select name="limit" defaultValue="20" className="input !w-auto !py-1.5 text-sm" aria-label="How many">{[5, 10, 15, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} questions</option>)}<option value="all">All of them</option></select>
+            <select name="sort" defaultValue="random" className="input !w-auto !py-1.5 text-sm" aria-label="Order"><option value="random">Random</option><option value="newest">Newest first</option><option value="sequential">Book order</option></select>
+            <button className="btn btn-primary"><Play className="h-4 w-4" /> Practise</button>
+          </form>} />
       {stat && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[["Linked PYQs", stat.total], ["Attempted", `${stat.attempted} (${pct(stat.coverage)})`], ["Accuracy", pct(stat.accuracy)], ["Strong (green)", stat.green], ["Mastery", stat.level.label]].map(([l, v]) => (
+          {[["Linked PYQs", stat.total], ["Questions attempted", `${stat.attempted} (${pct(stat.coverage)})`], ["Total attempts", stat.attempts], ["Accuracy", pct(stat.accuracy)], ["Mastery", stat.level.label]].map(([l, v]) => (
             <div key={String(l)} className="card p-3"><div className="text-xs text-muted">{l}</div><div className="text-lg font-semibold">{v}</div></div>
           ))}
         </div>

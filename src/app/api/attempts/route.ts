@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const s = await db.practiceSession.findFirst({ where: { id: d.sessionId, userId: user.id } });
     if (!s) return NextResponse.json({ error: "session not found" }, { status: 404 });
     if (d.position != null) await db.practiceSession.update({ where: { id: s.id }, data: { position: d.position } });
-    mode = s.mode === "revision" ? "revision" : s.mode === "speed" ? "speed" : "practice";
+    mode = s.mode === "revision" ? "revision" : s.mode === "speed" ? "speed" : s.mode === "errors" ? "revision" : "practice";
   }
   const res = await recordAttempt(user, { ...d, mode });
   const solution = await db.question.findUnique({ where: { id: d.questionId }, select: solutionSelect });
@@ -37,5 +37,7 @@ export async function POST(req: NextRequest) {
     correct: res.correct,
     outcome: res.outcome && { grade: res.outcome.grade, color: res.outcome.color, dueAt: res.outcome.dueAt, intervalDays: res.outcome.intervalDays, needsSpeed: res.outcome.needsSpeed, mastered: res.outcome.mastered },
     solution,
+    error: res.error,
+    targetMs: res.targetMs,
   });
 }
