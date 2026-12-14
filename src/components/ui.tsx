@@ -100,8 +100,8 @@ export function Empty({ title, children, action }: { title: string; children?: R
   );
 }
 
-const SUBJECT_TONE: Record<string, string> = { MATH: "#e11d48", REASONING: "#8b5cf6", ENGLISH: "#60a5fa", GA: "#f5b342" };
-export const SUBJECT_SHORT: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA" };
+const SUBJECT_TONE: Record<string, string> = { MATH: "#e11d48", REASONING: "#8b5cf6", ENGLISH: "#60a5fa", GA: "#f5b342", COMPUTER: "#2dd4bf" };
+export const SUBJECT_SHORT: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
 
 export function SubjectDot({ code, className }: { code: string; className?: string }) {
   return <span className={cx("inline-block h-2 w-2 shrink-0 rounded-full", className)} style={{ background: SUBJECT_TONE[code] ?? "#888" }} />;
@@ -144,3 +144,15 @@ export function LinkBtn({ href, children, variant = "ghost", size, className }: 
 
 export const pct = (x: number | null | undefined, digits = 0) => (x == null ? "—" : `${(x * 100).toFixed(digits)}%`);
 export const fmt = (n: number) => n.toLocaleString("en-IN");
+
+/** "How this works" panel shown at the top of a module: what the features are and how to use them. */
+export function HowTo({ title = "How this page works", items }: { title?: string; items: ReactNode[] }) {
+  return (
+    <details className="card-flat group px-4 py-2.5 text-sm">
+      <summary className="cursor-pointer select-none text-xs font-semibold text-violet">ⓘ {title}</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </details>
+  );
+}
+
+export const hours = (min: number) => `${(Math.round((min / 60) * 10) / 10).toFixed(1)} h`;

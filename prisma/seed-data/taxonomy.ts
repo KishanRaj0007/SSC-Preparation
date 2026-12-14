@@ -1,7 +1,7 @@
 /* Chapter taxonomy for subjects whose books are scanned (Maths, English, Reasoning).
    GA chapters are created by the PDF parser from the book's own bookmarks. */
 
-export const CHAPTERS: Record<"MATH" | "ENGLISH" | "REASONING", { name: string; area: string }[]> = {
+export const CHAPTERS: Record<"MATH" | "ENGLISH" | "REASONING" | "COMPUTER", { name: string; area: string }[]> = {
   MATH: [
     { name: "Number System", area: "Arithmetic" },
     { name: "HCF & LCM", area: "Arithmetic" },
@@ -63,5 +63,18 @@ export const CHAPTERS: Record<"MATH" | "ENGLISH" | "REASONING", { name: string; 
     { name: "Seating Arrangement", area: "Logical" },
     { name: "Statement & Conclusion", area: "Logical" },
     { name: "Non-Verbal Reasoning", area: "Non-verbal" },
+  ],
+  COMPUTER: [
+    { name: "Computer Fundamentals", area: "Basics" },
+    { name: "Hardware & Memory", area: "Basics" },
+    { name: "Software", area: "Basics" },
+    { name: "Operating Systems", area: "Basics" },
+    { name: "MS Office", area: "Office" },
+    { name: "MS Word", area: "Office" },
+    { name: "MS Excel", area: "Office" },
+    { name: "MS PowerPoint", area: "Office" },
+    { name: "Keyboard Shortcuts", area: "Office" },
+    { name: "Internet & Networking", area: "Networks" },
+    { name: "Computer Security", area: "Networks" },
   ],
 };

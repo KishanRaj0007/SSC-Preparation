@@ -1,15 +1,18 @@
 /**
- * Adaptive revision scheduler (no AI required).
+ * Revision scheduler (no AI required) — a strict interval ladder.
  *
- * 1. Every attempt is turned into a quality grade 0–5 from correctness,
- *    guessing, confidence, hint use and speed vs. the subject's target time.
- * 2. The grade moves the question along an interval ladder (default
- *    1-3-7-15-30-60 days, user-configurable) — not blindly: an "ease" factor
- *    personalises the spacing, slow answers get shorter intervals plus a
- *    speed flag, guessed answers come back quickly, repeated failures
- *    (lapses) shorten future intervals, and weak related patterns pull the
- *    review closer.
+ * Ladder (default, editable in Settings): 1 → 3 → 7 → 15 → 30 → 60 days, then every 60 days for ever.
+ *
+ * 1. Every attempt gets a quality grade 0–5 from correctness, guessing, confidence, hint use and
+ *    speed versus the target time for that subject and tier (Tier-I and Tier-II targets differ).
+ * 2. The grade moves the question on the ladder:
+ *      clean correct (grade 4–5)          → climb ONE rung; the next review is that rung's gap.
+ *      correct but slow / unsure / hint (3) → stay on the same rung; same gap again.
+ *      guessed correct (2)                → back to rung 1 (due tomorrow); not counted as a lapse.
+ *      wrong or "can't solve" (0)          → back to rung 1 (due tomorrow); a lapse if it had been learnt.
+ *    At the top rung the gap stays at the last value (60 days), so learnt questions loop every 60 days.
  * 3. A colour (red / yellow / green) summarises the state for the UI.
+ * Load balancing (practice.ts) may move a review of 7+ days by up to ±10% of the gap to a lighter day.
  */
 
 export type AttemptSignal = {
@@ -28,7 +31,7 @@ export type SrsState = {
   guessedCount: number;
   streak: number;
   lapses: number;
-  stage: number;
+  stage: number; // rungs climbed: 0 = not learnt yet, ladder.length = top (loops)
   ease: number;
   intervalDays: number;
   dueAt: Date | null;
@@ -36,6 +39,8 @@ export type SrsState = {
   avgTimeMs: number;
   bestTimeMs: number | null;
 };
+
+export const DEFAULT_LADDER = [1, 3, 7, 15, 30, 60];
 
 export const EMPTY_STATE: SrsState = {
   attempts: 0, correct: 0, wrong: 0, guessedCount: 0, streak: 0, lapses: 0, stage: 0, ease: 2.5,
@@ -49,8 +54,8 @@ export function gradeAttempt(a: AttemptSignal): number {
   const slow = a.timeMs > a.targetMs * 1.5;
   if (a.hintUsed) q -= 1;
   if (a.confidence === 1) q -= 1;
-  if (slow) q -= 1;
   if (a.confidence === 2 && q === 5) q = 4; // medium confidence is never "perfect"
+  if (slow) q = Math.min(q, 3); // right but too slow: not yet exam-ready
   return Math.max(3, q);
 }
 
@@ -64,17 +69,17 @@ export type Outcome = SrsState & {
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
+/** Gap (days) for a stage: stage 1 = first rung … stage ≥ ladder.length = last rung (loops). */
+export function rungDays(stage: number, ladder = DEFAULT_LADDER) {
+  return ladder[clamp(stage, 1, ladder.length) - 1];
+}
+
 /** Pure function: previous state + attempt -> next state. */
-export function schedule(
-  prev: SrsState,
-  a: AttemptSignal,
-  now: Date,
-  opts: { ladder?: number[]; patternAccuracy?: number | null } = {},
-): Outcome {
-  const ladder = opts.ladder?.length ? opts.ladder : [1, 3, 7, 15, 30, 60];
+export function schedule(prev: SrsState, a: AttemptSignal, now: Date, opts: { ladder?: number[] } = {}): Outcome {
+  const ladder = opts.ladder?.length ? opts.ladder : DEFAULT_LADDER;
+  const top = ladder.length;
   const grade = gradeAttempt(a);
   const s: SrsState = { ...prev };
-  const elapsedDays = prev.lastAttemptAt ? (now.getTime() - prev.lastAttemptAt.getTime()) / 864e5 : 0;
   const wasLearned = prev.stage >= 2;
 
   s.attempts += 1;
@@ -85,47 +90,31 @@ export function schedule(
   else s.wrong += 1;
   if (a.guessed) s.guessedCount += 1;
 
-  const ladderAt = (stage: number) => {
-    if (stage < ladder.length) return ladder[stage];
-    // beyond the ladder: keep growing with ease, capped at 180 days
-    return Math.min(180, ladder[ladder.length - 1] * Math.pow(s.ease / 2.5 + 0.5, stage - ladder.length + 1));
-  };
-
   let interval: number;
   if (grade === 0) {
     if (wasLearned) s.lapses += 1;
     s.streak = 0;
     s.stage = 0;
     s.ease = clamp(s.ease - 0.2, 1.3, 3.0);
-    // failed twice in a row (or repeatedly forgotten) -> back the same/next day
-    const repeatFail = prev.attempts > 0 && prev.streak === 0 && prev.wrong > 0;
-    interval = repeatFail || s.lapses >= 2 ? 0.5 : 1;
+    interval = ladder[0];
   } else if (grade === 2) {
-    // guessed correctly: treat as not yet known, but not as a failure
     s.streak = 0;
-    s.stage = Math.max(0, Math.min(prev.stage, 1));
+    s.stage = 0;
     s.ease = clamp(s.ease - 0.1, 1.3, 3.0);
-    interval = ladderAt(s.stage) * 0.7;
+    interval = ladder[0];
+  } else if (grade === 3) {
+    // right, but not clean: repeat the current rung
+    s.streak = 0;
+    s.ease = clamp(s.ease - 0.05, 1.3, 3.0);
+    interval = rungDays(Math.max(1, s.stage), ladder);
   } else {
     s.streak += 1;
-    const jump = grade === 5 && s.streak >= 2 ? 2 : 1;
-    s.stage = prev.stage + jump;
+    s.stage = Math.min(top, prev.stage + 1);
     if (grade === 5) s.ease = clamp(s.ease + 0.05, 1.3, 3.0);
-    if (grade === 3) s.ease = clamp(s.ease - 0.05, 1.3, 3.0);
-    const factor = grade === 3 ? 0.6 : grade === 4 ? s.ease / 2.5 : (s.ease / 2.5) * 1.15;
-    interval = ladderAt(s.stage - 1) * factor;
-    // remembered despite an overdue review -> evidence of stronger memory
-    if (grade >= 4 && prev.intervalDays > 0 && elapsedDays > prev.intervalDays) {
-      interval = Math.max(interval, elapsedDays * (s.ease / 2.5) * 0.9);
-    }
+    interval = rungDays(s.stage, ladder);
   }
-  // lapsed items never get the full spacing again too quickly
-  if (s.lapses > 0 && grade >= 3) interval *= Math.max(0.5, 1 - 0.15 * s.lapses);
-  // weak related pattern -> review sooner
-  if (opts.patternAccuracy != null && opts.patternAccuracy < 0.5 && grade >= 3) interval *= 0.8;
 
-  interval = clamp(interval, 0.25, 180);
-  s.intervalDays = Math.round(interval * 100) / 100;
+  s.intervalDays = interval;
   s.dueAt = new Date(now.getTime() + interval * 864e5);
 
   const slow = !!a.correct && a.timeMs > a.targetMs * 1.5;
@@ -140,17 +129,18 @@ export function schedule(
     grade,
     color,
     needsSpeed: slow,
-    mastered: s.streak >= 3 && s.stage >= 4 && color === "green",
+    // mastered: on one of the two top rungs after at least three clean answers in a row
+    mastered: s.streak >= 3 && s.stage >= top - 1 && color === "green",
     lastCorrect: !!a.correct,
   };
 }
 
-/** Flashcard / theory recall scheduling: result 0 forgot, 1 hard, 2 good, 3 easy. */
+/** Flashcard / theory recall on the same ladder: 0 forgot, 1 hard, 2 good, 3 easy. */
 export function scheduleRecall(
   prev: { stage: number; ease: number; lapses?: number },
   result: 0 | 1 | 2 | 3,
   now: Date,
-  ladder: number[] = [1, 3, 7, 15, 30, 60],
+  ladder: number[] = DEFAULT_LADDER,
 ) {
   let stage = prev.stage;
   let ease = prev.ease;
@@ -160,20 +150,22 @@ export function scheduleRecall(
     if (stage >= 2) lapses += 1;
     stage = 0;
     ease = clamp(ease - 0.2, 1.3, 3);
-    interval = 0.4; // later today / tomorrow morning
+    interval = ladder[0];
+  } else if (result === 1) {
+    ease = clamp(ease - 0.15, 1.3, 3);
+    interval = rungDays(Math.max(1, stage), ladder); // repeat the rung
+    stage = Math.max(stage, 1);
   } else {
-    stage += result === 3 ? 2 : 1;
-    if (result === 1) ease = clamp(ease - 0.15, 1.3, 3);
+    stage = Math.min(ladder.length, stage + (result === 3 ? 2 : 1));
     if (result === 3) ease = clamp(ease + 0.1, 1.3, 3);
-    const base = stage - 1 < ladder.length ? ladder[stage - 1] : Math.min(180, ladder[ladder.length - 1] * 1.8 ** (stage - ladder.length));
-    interval = base * (result === 1 ? 0.6 : ease / 2.5);
+    interval = rungDays(stage, ladder);
   }
-  return { stage, ease, lapses, dueAt: new Date(now.getTime() + clamp(interval, 0.25, 180) * 864e5) };
+  return { stage, ease, lapses, dueAt: new Date(now.getTime() + interval * 864e5) };
 }
 
-/** Spread reviews: within ±10% of the ideal interval pick the lightest day. */
+/** Spread reviews: for gaps of 7+ days, if the ideal day is busy, pick the lightest day within ±10%. */
 export function balanceDue(ideal: Date, intervalDays: number, loadByDay: Map<string, number>, cap: number) {
-  if (intervalDays < 3) return ideal;
+  if (intervalDays < 7) return ideal;
   const spread = Math.max(1, Math.round(intervalDays * 0.1));
   let best = ideal;
   let bestLoad = loadByDay.get(ideal.toISOString().slice(0, 10)) ?? 0;
@@ -187,4 +179,20 @@ export function balanceDue(ideal: Date, intervalDays: number, loadByDay: Map<str
     }
   }
   return best;
+}
+
+/**
+ * Backlog smoothing: given overdue items (oldest first) and the existing load for the next days,
+ * returns new due dates so that no day exceeds `cap`, filling today first.
+ */
+export function smoothBacklog(itemCount: number, existingLoad: number[], cap: number): number[] {
+  const load = [...existingLoad];
+  const out: number[] = [];
+  for (let i = 0; i < itemCount; i++) {
+    let d = load.findIndex((n) => n < cap);
+    if (d < 0) d = load.indexOf(Math.min(...load)); // every day full: put it on the lightest
+    load[d] += 1;
+    out.push(d);
+  }
+  return out;
 }

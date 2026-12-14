@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db";
+import { setDayStartHour } from "./questions";
 
 const COOKIE = "ssc_session";
 const SESSION_DAYS = 30;
@@ -50,6 +51,7 @@ export const getUser = cache(async () => {
   if (s.expiresAt.getTime() - Date.now() < (SESSION_DAYS / 2) * 864e5) {
     await db.session.update({ where: { id: s.id }, data: { expiresAt: new Date(Date.now() + SESSION_DAYS * 864e5) } });
   }
+  setDayStartHour(settingsOf(s.user).dayStartHour);
   return s.user;
 });
 
@@ -72,30 +74,71 @@ export async function createResetToken(userId: string) {
   return token;
 }
 
+export type Subj = "MATH" | "ENGLISH" | "GA" | "REASONING" | "COMPUTER";
+export const SUBJECTS: Subj[] = ["MATH", "REASONING", "ENGLISH", "GA", "COMPUTER"];
+export type DayType = "revision" | "mock" | "rest";
+
 export type UserSettings = {
   intervals?: number[];
   dailyNewTarget?: number;
   dailyRevisionCap?: number;
   dailyMinutes?: number;
-  targetSeconds?: Partial<Record<"MATH" | "ENGLISH" | "GA" | "REASONING", number>>;
+  /** Tier-I target seconds per question (older saves used this name for one shared set). */
+  targetSeconds?: Partial<Record<Subj, number>>;
+  targetSecondsT2?: Partial<Record<Subj, number>>;
+  quotas?: Partial<Record<Subj, number>>; // new PYQs per day per subject
   examDate?: string;
   theme?: "dark" | "light";
+  dayStartHour?: number; // the study day begins at this hour (IST)
+  streakMinutes?: number;
+  dayTypes?: Record<string, DayType>; // "2027-01-05": "revision"
+  silentTimer?: boolean;
+  targetScore?: number; // Tier-II Paper-I target (out of 390)
+  backup?: { driveEnabled?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
+  lastJsonBackupAt?: string;
+  lastJsonBackupAttempts?: number;
 };
 
-export const DEFAULT_SETTINGS: Required<Omit<UserSettings, "examDate" | "theme">> = {
+const T1: Record<Subj, number> = { MATH: 36, REASONING: 30, ENGLISH: 25, GA: 15, COMPUTER: 30 };
+const T2: Record<Subj, number> = { MATH: 60, REASONING: 45, ENGLISH: 40, GA: 25, COMPUTER: 40 };
+
+export const DEFAULT_SETTINGS = {
   intervals: [1, 3, 7, 15, 30, 60],
-  dailyNewTarget: 40,
-  dailyRevisionCap: 150,
+  dailyNewTarget: 75,
+  dailyRevisionCap: 100,
   dailyMinutes: 360,
-  // Tier-II: Section I = 60 Q in 60 min (Maths+Reasoning), Section II = 70 Q in 60 min (English+GA)
-  targetSeconds: { MATH: 75, REASONING: 45, ENGLISH: 40, GA: 20 },
+  targetSeconds: T1,
+  targetSecondsT2: T2,
+  quotas: { MATH: 15, REASONING: 15, ENGLISH: 15, GA: 25, COMPUTER: 5 } as Record<Subj, number>,
+  dayStartHour: 4,
+  streakMinutes: 5,
+  dayTypes: {} as Record<string, DayType>,
+  silentTimer: false,
+  targetScore: 340,
+  backup: { driveEnabled: false, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
 };
+
+export type Settings = ReturnType<typeof settingsOf>;
 
 export function settingsOf(u: { settings: unknown }) {
   const s = (u.settings ?? {}) as UserSettings;
+  // Saves made before Tier-I / Tier-II targets existed held Tier-II pacing in `targetSeconds`.
+  const legacy = s.targetSeconds && !s.targetSecondsT2;
+  const quotas = { ...DEFAULT_SETTINGS.quotas, ...(s.quotas ?? {}) };
   return {
     ...DEFAULT_SETTINGS,
     ...s,
-    targetSeconds: { ...DEFAULT_SETTINGS.targetSeconds, ...(s.targetSeconds ?? {}) },
+    targetSeconds: { ...T1, ...(legacy ? {} : s.targetSeconds ?? {}) } as Record<Subj, number>,
+    targetSecondsT2: { ...T2, ...(legacy ? s.targetSeconds : s.targetSecondsT2 ?? {}) } as Record<Subj, number>,
+    quotas,
+    dailyNewTarget: Object.values(quotas).reduce((a, b) => a + (b || 0), 0),
+    dayTypes: s.dayTypes ?? {},
+    backup: { ...DEFAULT_SETTINGS.backup, ...(s.backup ?? {}) },
   };
+}
+
+/** Target seconds for a question of this subject and tier (unknown tier → Tier-I pace). */
+export function targetSec(s: Pick<Settings, "targetSeconds" | "targetSecondsT2">, subject: string, tier?: number | null) {
+  const t = tier === 2 ? s.targetSecondsT2 : s.targetSeconds;
+  return t[subject as Subj] ?? 45;
 }

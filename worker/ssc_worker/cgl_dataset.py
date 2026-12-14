@@ -29,7 +29,7 @@ from .storage import Storage
 from .textutil import content_hash, norm_for_hash
 
 REPO = "https://github.com/akarohitmishra/ssc-all-exam"
-SUBJECTS = {"MATH": "MATH", "REAS": "REASONING", "ENG": "ENGLISH"}
+SUBJECTS = {"MATH": "MATH", "REAS": "REASONING", "ENG": "ENGLISH", "COMPUTER": "COMPUTER"}
 LOCKED = ("VERIFIED_PDF", "VERIFIED")
 
 # ---------------------------------------------------------------- chapter mapping
@@ -57,10 +57,32 @@ NEW_CHAPTERS = {  # chapters the dataset needs that the seed taxonomy does not h
     ("REASONING", "alphabet-word-test"): "Alphabet & Word Test",
     ("REASONING", "miscellaneous-reasoning"): "Miscellaneous Reasoning",
 }
+COMP_MAP = {"internet-and-networking": "internet-networking", "computer-hardware": "hardware-memory",
+            "computer-fundamentals": "computer-fundamentals", "operating-systems": "operating-systems",
+            "computer-software": "software", "ms-office": "ms-office"}
+
+
+def computer_chapter(ch: str, concept: str, t: str) -> str | None:
+    if concept in ("cybersecurity-threats-and-malware", "cyber-attacks-and-defense") or re.search(
+            r"\b(virus|malware|phishing|firewall|trojan|worm|spyware|ransomware|hacker|encrypt)", t):
+        return "computer-security"
+    if concept == "office-keyboard-shortcuts" or re.search(r"\b(shortcut key|ctrl\s*\+|keyboard shortcut)", t):
+        return "keyboard-shortcuts"
+    if concept.startswith("ms-excel") or re.search(r"\b(excel|spreadsheet|worksheet|cell reference)", t):
+        return "ms-excel"
+    if concept.startswith("ms-powerpoint") or re.search(r"\b(powerpoint|slide)", t):
+        return "ms-powerpoint"
+    if concept.startswith("ms-word") or re.search(r"\bms[- ]?word\b|\bword document", t):
+        return "ms-word"
+    if concept == "e-mail-protocols" or re.search(r"\be-?mail\b", t):
+        return "internet-networking"
+    return COMP_MAP.get(ch)
 
 
 def map_chapter(subj: str, ch: str, concept: str, text: str) -> str | None:
     t = text.lower()
+    if subj == "COMPUTER":
+        return computer_chapter(ch or "", concept or "", t)
     if subj == "MATH":
         if ch == "trigonometry" and concept == "elevation-depression-heights":
             return "heights-distances"
@@ -504,7 +526,7 @@ def _write(conn, batch: list[dict], log) -> int:
         common = (q["chapter_id"], q["text"], jdump(q["options"]), q["correct"], q["exam_raw"], q["exam_name"],
                   q["exam_date"], q["exam_year"], q["exam_shift"], q["solution"], "external" if q["solution"] else None,
                   q["text_status"], q["options_status"], q["answer_status"], q["solution_status"], "EXTERNAL",
-                  q["review"], jdump([q["ref"]]), h, norm_for_hash(q["text"])[:2000], q["has_diagram"], ts)
+                  q["review"], jdump([q["ref"]]), h, norm_for_hash(q["text"])[:2000], q["has_diagram"], q["tier"], ts)
         if e:
             if e["textStatus"] in LOCKED or e["answerStatus"] in LOCKED or e["solutionStatus"] in LOCKED or e["solutionOrigin"] == "manual":
                 kept += 1  # a human verified or edited it: never overwrite
@@ -517,15 +539,15 @@ def _write(conn, batch: list[dict], log) -> int:
             '''INSERT INTO "Question"(id, code, "subjectId", "sourceSection", "bookNumber", "chapterId", text, options,
                  "correctKey", "examRaw", "examName", "examDate", "examYear", "examShift", solution, "solutionOrigin",
                  "textStatus", "optionsStatus", "answerStatus", "solutionStatus", "sourceStatus", "reviewNote",
-                 "externalRefs", "contentHash", "normText", "hasDiagram", "updatedAt")
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s)
+                 "externalRefs", "contentHash", "normText", "hasDiagram", "examTier", "updatedAt")
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s)
                ON CONFLICT (code) DO NOTHING''', ins)
         cur.executemany(
             '''UPDATE "Question" SET "chapterId"=%s, text=%s, options=%s::jsonb, "correctKey"=%s, "examRaw"=%s,
                  "examName"=%s, "examDate"=%s, "examYear"=%s, "examShift"=%s, solution=%s, "solutionOrigin"=%s,
                  "textStatus"=%s, "optionsStatus"=%s, "answerStatus"=%s, "solutionStatus"=%s, "sourceStatus"=%s,
                  "reviewNote"=%s, "externalRefs"=%s::jsonb, "contentHash"=%s, "normText"=%s, "hasDiagram"=%s,
-                 "updatedAt"=%s WHERE id=%s''', upd)
+                 "examTier"=%s, "updatedAt"=%s WHERE id=%s''', upd)
     conn.commit()
     log(f"questions: {len(ins)} new, {len(upd)} updated, {kept} kept (human-verified)")
     return len(ins) + len(upd)

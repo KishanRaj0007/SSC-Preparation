@@ -437,7 +437,7 @@ def main() -> None:
     r.add_argument("--reprocess", action="store_true")
     ic = sub.add_parser("import-cgl", help="import SSC CGL PYQs from a local clone of the ssc-all-exam dataset")
     ic.add_argument("dataset", help="path to the cloned ssc-all-exam repository")
-    ic.add_argument("--subjects", default="MATH,REAS,ENG", help="dataset subject codes: MATH, REAS, ENG")
+    ic.add_argument("--subjects", default="MATH,REAS,ENG", help="dataset subject codes: MATH, REAS, ENG, COMPUTER")
     ic.add_argument("--no-images", action="store_true", help="skip downloading figures (keeps remote links)")
     e = sub.add_parser("enqueue")
     e.add_argument("type", choices=list(HANDLERS))

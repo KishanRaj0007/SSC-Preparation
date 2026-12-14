@@ -1,72 +1,118 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { buildWhere, endOfToday, parseFilter } from "@/lib/questions";
+import { buildWhere, endOfToday, filterQuery, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
 
-/** GET /practice/start?mode=…&filters… → creates a practice session and opens the player. */
+const SUBJ: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
+
+/**
+ * GET /practice/start?mode=…&filters… → creates a practice session and opens the player.
+ * Modes: single · revision · speed · weak · errors · custom/mixed/chapter/pattern/paper (filtered sets).
+ * Unanswerable questions (unresolved text, no answer key) are never included unless a verification filter asks for them.
+ */
 export async function GET(req: NextRequest) {
   const user = await apiUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
-  const sp = Object.fromEntries(req.nextUrl.searchParams);
-  const mode = sp.mode ?? "mixed";
-  const limit = Math.min(Number(sp.limit ?? (mode === "revision" ? 200 : 25)) || 25, 500);
+  const sp = req.nextUrl.searchParams;
+  const mode = sp.get("mode") ?? "mixed";
+  const rawLimit = sp.get("limit");
+  const limit = rawLimit === "all" ? 1000 : Math.min(Number(rawLimit ?? (mode === "revision" ? 1000 : 25)) || 25, 1000);
+  const offset = Math.max(0, Number(sp.get("offset") ?? 0) || 0);
   const f = parseFilter(sp);
   let ids: string[] = [];
   let title = "Practice";
+  let total = 0;
 
-  if (mode === "single" && sp.q) {
-    ids = [sp.q];
+  if (mode === "single" && sp.get("q")) {
+    ids = [sp.get("q")!];
     title = "Single question";
   } else if (mode === "revision") {
-    const due = await db.questionState.findMany({
-      where: { userId: user.id, suspended: false, dueAt: { lte: endOfToday() }, ...(f.subject ? { question: { subject: { code: f.subject } } } : {}) },
-      orderBy: [{ dueAt: "asc" }],
-      take: limit,
-      select: { questionId: true, color: true },
-    });
-    // red first, then yellow, then the rest — oldest due first inside each group
+    // scope: all due (default) · overdue only · today only (excludes overdue) · ahead (pull upcoming reviews into today)
+    const scope = sp.get("scope") ?? "due";
+    const sev = sp.get("sev") ?? "all"; // red · ry (red + yellow) · all
+    const dueWhere: Prisma.QuestionStateWhereInput =
+      scope === "overdue" ? { dueAt: { lt: startOfToday() } }
+      : scope === "today" ? { dueAt: { gte: startOfToday(), lte: endOfToday() } }
+      : { dueAt: { lte: endOfToday() } };
+    const where: Prisma.QuestionStateWhereInput = {
+      userId: user.id, suspended: false, retiredAt: null, ...dueWhere,
+      ...(sev === "red" ? { color: "red" } : sev === "ry" ? { color: { in: ["red", "yellow"] } } : {}),
+      ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}),
+    };
+    const due = await db.questionState.findMany({ where, orderBy: [{ dueAt: "asc" }], select: { questionId: true, color: true } });
+    total = due.length;
     const rank = { red: 0, yellow: 1, green: 2, none: 3 } as Record<string, number>;
-    ids = due.sort((a, b) => (rank[a.color] ?? 3) - (rank[b.color] ?? 3)).map((d) => d.questionId);
-    title = "Revision — due today";
+    ids = due.sort((a, b) => (rank[a.color] ?? 3) - (rank[b.color] ?? 3)).map((d) => d.questionId).slice(0, limit);
+    const bits = [sev === "red" ? "red only" : sev === "ry" ? "red + yellow" : "", scope === "overdue" ? "overdue" : scope === "today" ? "due today" : "", f.subjects?.map((x) => SUBJ[x]).join(" + ") ?? ""].filter(Boolean);
+    title = `Revision${bits.length ? ` — ${bits.join(" · ")}` : ""} (${ids.length} of ${total})`;
   } else if (mode === "speed") {
     const slow = await db.questionState.findMany({
-      where: { userId: user.id, needsSpeed: true, lastCorrect: true }, orderBy: { avgTimeMs: "desc" }, take: Math.min(limit, 20), select: { questionId: true },
+      where: { userId: user.id, needsSpeed: true, lastCorrect: true, ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}) },
+      orderBy: { avgTimeMs: "desc" }, take: Math.min(limit, rawLimit ? limit : 20), select: { questionId: true },
     });
     ids = slow.map((s) => s.questionId);
-    title = "Speed drill";
+    title = "Speed drill (correct but slow / long method)";
   } else if (mode === "weak") {
     const weak = await db.questionState.findMany({
-      where: { userId: user.id, color: { in: ["red", "yellow"] }, ...(f.subject ? { question: { subject: { code: f.subject } } } : {}) },
+      where: { userId: user.id, color: { in: ["red", "yellow"] }, ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}) },
       orderBy: [{ color: "asc" }, { lapses: "desc" }], take: limit, select: { questionId: true },
     });
     ids = weak.map((s) => s.questionId);
     title = "Weak-question practice";
   } else {
-    // questions whose passage/figure is missing in the source can't be answered: keep them out unless explicitly asked for
-    const where = { AND: [await buildWhere(user.id, f), f.verification === "unresolved" ? {} : { textStatus: { not: "UNRESOLVED" as const } }] };
-    const order = sp.order === "random" || mode === "mixed" ? "random" : mode === "paper" ? "paper" : "book";
-    const rows = await db.question.findMany({
-      where, select: { id: true }, take: order === "random" ? Math.min(5000, limit * 40) : limit,
-      orderBy: order === "book" ? [{ chapterId: "asc" }, { sourceSection: "asc" }, { bookNumber: "asc" }]
-        : order === "paper" ? [{ subject: { order: "asc" } }, { bookNumber: "asc" }, { code: "asc" }] : undefined,
-    });
-    ids = rows.map((r) => r.id);
-    if (order === "random") {
-      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    const allowUnusable = f.verification === "unresolved" || f.verification === "answer_missing";
+    if (mode === "errors" && !f.status) f.status = "errors";
+    const after = sp.get("after");
+    if (after) {
+      const prev = await db.practiceSession.findFirst({ where: { id: after, userId: user.id }, select: { questionIds: true, filters: true } });
+      const chain = ((prev?.filters as { excludeIds?: string[] } | null)?.excludeIds ?? []).concat(prev?.questionIds ?? []);
+      f.excludeIds = chain;
     }
-    ids = ids.slice(0, limit);
-    if (f.paper) title = `${f.paper}${f.subject ? ` · ${{ MATH: "Quant", REASONING: "Reasoning", ENGLISH: "English", GA: "GA" }[f.subject]}` : ""}`;
-    else if (f.patternId) title = `Pattern: ${(await db.pattern.findUnique({ where: { id: f.patternId } }))?.name ?? ""}`;
-    else if (f.chapterId) title = `Chapter: ${(await db.chapter.findUnique({ where: { id: f.chapterId } }))?.name ?? ""}`;
+    const where: Prisma.QuestionWhereInput = { AND: [await buildWhere(user.id, f), usableWhere(allowUnusable)] };
+    const sort = sp.get("sort") ?? (sp.get("order") === "random" || mode === "mixed" ? "random" : mode === "paper" ? "paper" : "sequential");
+    total = await db.question.count({ where });
+    if (sort === "random") {
+      const rows = await db.question.findMany({ where, select: { id: true }, take: 8000 });
+      ids = rows.map((r) => r.id);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      ids = ids.slice(0, limit);
+    } else if (sort === "slowest" || sort === "missed") {
+      const st = await db.questionState.findMany({
+        where: { userId: user.id, attempts: { gt: 0 }, question: where },
+        orderBy: sort === "slowest" ? [{ avgTimeMs: "desc" }] : [{ wrong: "desc" }, { lapses: "desc" }],
+        skip: offset, take: limit, select: { questionId: true },
+      });
+      ids = st.map((s) => s.questionId);
+      total = await db.questionState.count({ where: { userId: user.id, attempts: { gt: 0 }, question: where } });
+    } else {
+      const orderBy: Prisma.QuestionOrderByWithRelationInput[] =
+        sort === "newest" ? [{ examDate: { sort: "desc", nulls: "last" } }, { examYear: { sort: "desc", nulls: "last" } }, { bookNumber: "asc" }]
+        : sort === "paper" ? [{ subject: { order: "asc" } }, { bookNumber: "asc" }, { code: "asc" }]
+        : [{ subject: { order: "asc" } }, { chapter: { order: "asc" } }, { sourceSection: "asc" }, { bookNumber: "asc" }, { code: "asc" }];
+      const rows = await db.question.findMany({ where, select: { id: true }, orderBy, skip: offset, take: limit });
+      ids = rows.map((r) => r.id);
+    }
+    if (f.paper) title = `${f.paper}${f.subject ? ` · ${SUBJ[f.subject]}` : ""}`;
+    else if (f.patternIds?.length) title = `Pattern: ${(await db.pattern.findMany({ where: { id: { in: f.patternIds } }, select: { name: true } })).map((p) => p.name).join(" + ")}`;
+    else if (f.chapterIds?.length) title = `${(await db.chapter.findMany({ where: { id: { in: f.chapterIds } }, select: { name: true } })).map((c) => c.name).join(" + ")}`;
+    else if (mode === "errors") title = "Error drill";
+    else if (f.bookmarkTag) title = `Bookmarks: ${f.bookmarkTag}`;
     else title = mode === "mixed" ? "Mixed practice" : "Custom practice";
+    if (f.subjects?.length && !f.paper) title += ` · ${f.subjects.map((x) => SUBJ[x]).join(" + ")}`;
+    if (total > ids.length) title += ` (batch ${Math.floor(offset / Math.max(1, limit)) + 1})`;
   }
   if (!ids.length) {
-    const u = new URL("/practice", req.url);
+    const u = new URL(sp.get("back") || "/practice", req.url);
     u.searchParams.set("empty", mode);
     return NextResponse.redirect(u);
   }
+  const query = filterQuery(sp, ["offset", "after"]).toString();
   const s = await db.practiceSession.create({
-    data: { userId: user.id, mode, title, filters: sp, questionIds: ids, timed: sp.timed === "1" },
+    data: {
+      userId: user.id, mode, title, questionIds: ids, timed: sp.get("timed") === "1",
+      filters: { query, limit, offset, total, sort: sp.get("sort") ?? null, hardcap: sp.get("hardcap") ?? null, silent: sp.get("silent") === "1", excludeIds: f.excludeIds ?? [] },
+    },
   });
   return NextResponse.redirect(new URL(`/practice/${s.id}`, req.url));
 }

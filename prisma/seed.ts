@@ -14,41 +14,42 @@ const SUBJECTS: { code: SubjectCode; name: string; order: number }[] = [
   { code: "REASONING", name: "General Intelligence & Reasoning", order: 2 },
   { code: "ENGLISH", name: "English Language", order: 3 },
   { code: "GA", name: "General Awareness", order: 4 },
+  { code: "COMPUTER", name: "Computer Knowledge", order: 5 },
 ];
 
-// SSC CGL 2025 notification scheme. Editable in the app — verify against the 2027 notice when it is published.
+// Mock presets. Editable in the app — check them against the SSC notice when it is published.
+// Tier-I sectional timing (15 min per section) is widely reported for the 2026 cycle; the Tier-II
+// module minutes below are the ones the user specified and are not confirmed by an official notice here.
+const T2 = (key: string, name: string, subject: string, count: number, minutes: number) => ({ key, name, subject, count, marks: 3, negative: 1, minutes });
+const T1 = (key: string, name: string, subject: string) => ({ key, name, subject, count: 25, marks: 2, negative: 0.5, minutes: 15 });
 const MOCKS = [
   {
-    name: "Tier-II Paper-I — Sections I & II (390 marks)", kind: "full", official: true,
-    sourceNote: "Structure per SSC CGL 2025 notification: Section I (Maths 30 + Reasoning 30, 1 h), Section II (English 45 + GA 25, 1 h); +3 / −1. Computer (Section III) is qualifying and not included.",
+    name: "Tier-I full mock — 2026 pattern (sectional lock)", kind: "tier1", official: true,
+    sourceNote: "4 sections × 25 Q, +2 / −0.5. Each section has its own 15-minute timer, a fixed order, no going back, and unused time does not carry over.",
     config: {
-      durationMin: 120,
-      groups: [{ key: "S1", name: "Section I", minutes: 60 }, { key: "S2", name: "Section II", minutes: 60 }],
-      sections: [
-        { key: "math", name: "Mathematical Abilities", subject: "MATH", count: 30, marks: 3, negative: 1, group: "S1" },
-        { key: "rsn", name: "Reasoning & General Intelligence", subject: "REASONING", count: 30, marks: 3, negative: 1, group: "S1" },
-        { key: "eng", name: "English Language & Comprehension", subject: "ENGLISH", count: 45, marks: 3, negative: 1, group: "S2" },
-        { key: "ga", name: "General Awareness", subject: "GA", count: 25, marks: 3, negative: 1, group: "S2" },
-      ],
-      selection: "unattempted-first",
+      durationMin: 60, sectionLock: true, noPause: true, blueprint: true, selection: "unattempted-first",
+      sections: [T1("rsn", "General Intelligence & Reasoning", "REASONING"), T1("ga", "General Awareness", "GA"), T1("math", "Quantitative Aptitude", "MATH"), T1("eng", "English Comprehension", "ENGLISH")],
     },
   },
   {
-    name: "Tier-I full mock (200 marks)", kind: "full", official: true,
-    sourceNote: "Per SSC CGL 2025 notification: 4 sections × 25 questions, +2 / −0.5, 60 minutes.",
+    name: "Tier-II Paper-I — 2026 module timing (with Computer & DEST)", kind: "tier2", official: true,
+    sourceNote: "Modules in fixed order with their own timers: Maths 30 Q/30 min, Reasoning 30/30, English 45/40, GA 25/20, Computer 20/15 (qualifying), then an optional 15-minute DEST typing test. +3 / −1.",
     config: {
-      durationMin: 60,
-      sections: [
-        { key: "rsn", name: "General Intelligence & Reasoning", subject: "REASONING", count: 25, marks: 2, negative: 0.5 },
-        { key: "ga", name: "General Awareness", subject: "GA", count: 25, marks: 2, negative: 0.5 },
-        { key: "math", name: "Quantitative Aptitude", subject: "MATH", count: 25, marks: 2, negative: 0.5 },
-        { key: "eng", name: "English Comprehension", subject: "ENGLISH", count: 25, marks: 2, negative: 0.5 },
-      ],
-      selection: "unattempted-first",
+      durationMin: 135, sectionLock: true, noPause: true, blueprint: true, includeDest: true, selection: "unattempted-first",
+      sections: [T2("math", "Mathematical Abilities", "MATH", 30, 30), T2("rsn", "Reasoning & General Intelligence", "REASONING", 30, 30),
+        T2("eng", "English Language & Comprehension", "ENGLISH", 45, 40), T2("ga", "General Awareness", "GA", 25, 20), T2("comp", "Computer Knowledge (qualifying)", "COMPUTER", 20, 15)],
     },
   },
+  { name: "Maths speed — 30 Q in 30 min", kind: "sectional", official: false, sourceNote: "Tier-II Maths module pace.", config: { durationMin: 30, blueprint: true, sections: [T2("math", "Mathematics", "MATH", 30, 30)], selection: "unattempted-first" } },
+  { name: "Reasoning speed — 30 Q in 30 min", kind: "sectional", official: false, sourceNote: "Tier-II Reasoning module pace.", config: { durationMin: 30, blueprint: true, sections: [T2("rsn", "Reasoning", "REASONING", 30, 30)], selection: "unattempted-first" } },
+  { name: "English speed — 45 Q in 40 min", kind: "sectional", official: false, sourceNote: "Tier-II English module pace.", config: { durationMin: 40, blueprint: true, sections: [T2("eng", "English", "ENGLISH", 45, 40)], selection: "unattempted-first" } },
+  { name: "Computer — 20 Q in 15 min", kind: "sectional", official: false, sourceNote: "Tier-II Section III pace (qualifying).", config: { durationMin: 15, sections: [T2("comp", "Computer Knowledge", "COMPUTER", 20, 15)], selection: "unattempted-first" } },
   {
-    name: "GA sprint — 25 Q in 10 min", kind: "subject", official: false, sourceNote: "Tier-II GA module size; tight timing for recall speed.",
+    name: "All-subject red-error mock", kind: "errors", official: false, sourceNote: "Only questions that are red or yellow in your Error Notebook.",
+    config: { durationMin: 40, selection: "errors", sections: [T2("math", "Maths", "MATH", 10, 0), T2("rsn", "Reasoning", "REASONING", 10, 0), T2("eng", "English", "ENGLISH", 10, 0), T2("ga", "GA", "GA", 10, 0)].map(({ minutes: _m, ...x }) => x) },
+  },
+  {
+    name: "GA sprint — 25 Q in 10 min", kind: "sectional", official: false, sourceNote: "Tier-II GA module size; tight timing for recall speed.",
     config: { durationMin: 10, sections: [{ key: "ga", name: "General Awareness", subject: "GA", count: 25, marks: 3, negative: 1 }], selection: "random" },
   },
   {
@@ -56,6 +57,8 @@ const MOCKS = [
     config: { durationMin: 20, sections: [{ key: "ga", name: "General Awareness", subject: "GA", count: 50, marks: 3, negative: 1 }], selection: "weak-first" },
   },
 ];
+// Older presets kept for comparison but no longer marked as the official pattern.
+const RETIRED = ["Tier-II Paper-I — Sections I & II (390 marks)", "Tier-I full mock (200 marks)"];
 
 async function main() {
   for (const s of SUBJECTS) {
@@ -129,9 +132,10 @@ async function main() {
     }
   }
   for (const m of MOCKS) {
-    const exists = await db.mockTemplate.findFirst({ where: { name: m.name } });
+    const exists = await db.mockTemplate.findFirst({ where: { name: m.name, userId: null } });
     if (!exists) await db.mockTemplate.create({ data: m });
   }
+  await db.mockTemplate.updateMany({ where: { name: { in: RETIRED }, official: true }, data: { official: false, sourceNote: "2025 pattern (shared section time). Kept for comparison." } });
   // ask the worker to (re)classify questions against the pattern library
   const pending = await db.ingestJob.findFirst({ where: { type: "classify", status: { in: ["QUEUED", "RUNNING"] } } });
   if (!pending) await db.ingestJob.create({ data: { type: "classify", params: { chain: false } } });

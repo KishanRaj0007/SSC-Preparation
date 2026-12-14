@@ -3,40 +3,77 @@ import { Prisma, SubjectCode, VStatus } from "@prisma/client";
 import { db } from "./db";
 
 export type QFilter = {
-  subject?: SubjectCode;
+  subject?: SubjectCode; // first of `subjects` (kept for older callers)
+  subjects?: SubjectCode[];
   chapterId?: string;
+  chapterIds?: string[];
   topicId?: string;
   patternId?: string;
+  patternIds?: string[];
   status?:
     | "unattempted" | "attempted" | "incorrect" | "red" | "yellow" | "green" | "guessed" | "slow"
-    | "bookmarked" | "due" | "overdue" | "mastered" | "unmastered";
+    | "bookmarked" | "due" | "overdue" | "mastered" | "unmastered" | "errors" | "inbank";
   difficulty?: number;
   year?: number;
+  years?: number[];
+  yearFrom?: number;
+  yearTo?: number;
+  tiers?: number[]; // 1, 2; 0 = tier not stated
   verification?: "needs_review" | "answer_missing" | "solution_missing" | "unresolved" | "verified" | "ai";
   source?: string; // documentId
   q?: string;
   includeDuplicates?: boolean;
   collectionId?: string;
   paper?: string; // exact exam line, e.g. one official CGL paper
+  bookmarkTag?: string;
+  errorCategory?: string;
+  errorSeverity?: string[];
+  excludeIds?: string[];
 };
 
-export function parseFilter(sp: Record<string, string | string[] | undefined>): QFilter {
-  const g = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
+type SP = Record<string, string | string[] | undefined> | URLSearchParams;
+
+/** Reads filters from search params. Multi-value filters accept repeated keys or comma lists. */
+export function parseFilter(sp: SP): QFilter {
+  const all = (k: string): string[] => {
+    const raw = sp instanceof URLSearchParams ? sp.getAll(k) : ([] as string[]).concat(sp[k] ?? []);
+    return raw.flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean);
+  };
+  const g = (k: string) => all(k)[0];
+  const nums = (k: string) => all(k).map(Number).filter((n) => Number.isFinite(n));
+  const subjects = all("subject") as SubjectCode[];
+  const chapterIds = all("chapter");
+  const patternIds = all("pattern");
+  const years = nums("year");
   return {
-    subject: g("subject") as SubjectCode | undefined,
-    chapterId: g("chapter"),
+    subject: subjects[0], subjects: subjects.length ? subjects : undefined,
+    chapterId: chapterIds.length === 1 ? chapterIds[0] : undefined, chapterIds: chapterIds.length ? chapterIds : undefined,
     topicId: g("topic"),
-    patternId: g("pattern"),
+    patternId: patternIds.length === 1 ? patternIds[0] : undefined, patternIds: patternIds.length ? patternIds : undefined,
     status: g("status") as QFilter["status"],
     difficulty: g("difficulty") ? Number(g("difficulty")) : undefined,
-    year: g("year") ? Number(g("year")) : undefined,
+    year: years.length === 1 ? years[0] : undefined, years: years.length ? years : undefined,
+    yearFrom: g("yearFrom") ? Number(g("yearFrom")) : undefined,
+    yearTo: g("yearTo") ? Number(g("yearTo")) : undefined,
+    tiers: nums("tier").length ? nums("tier") : undefined,
     verification: g("verification") as QFilter["verification"],
     source: g("source"),
     q: g("q"),
     includeDuplicates: g("dupes") === "1",
     collectionId: g("collection"),
     paper: g("paper"),
+    bookmarkTag: g("btag"),
+    errorCategory: g("ecat"),
+    errorSeverity: all("esev").length ? all("esev") : undefined,
   };
+}
+
+/** Serialises filters back to query params (used for "next batch" and deep links). */
+export function filterQuery(sp: SP, drop: string[] = []) {
+  const out = new URLSearchParams();
+  const entries = sp instanceof URLSearchParams ? [...sp.entries()] : Object.entries(sp).flatMap(([k, v]) => ([] as string[]).concat(v ?? []).map((x) => [k, x] as [string, string]));
+  for (const [k, v] of entries) if (v && !drop.includes(k)) out.append(k, v);
+  return out;
 }
 
 export async function searchIds(q: string, limit = 3000): Promise<string[]> {
@@ -58,12 +95,23 @@ export async function searchIds(q: string, limit = 3000): Promise<string[]> {
 export async function buildWhere(userId: string, f: QFilter): Promise<Prisma.QuestionWhereInput> {
   const AND: Prisma.QuestionWhereInput[] = [];
   if (!f.includeDuplicates) AND.push({ duplicateOfId: null });
-  if (f.subject) AND.push({ subject: { code: f.subject } });
-  if (f.chapterId) AND.push({ chapterId: f.chapterId });
+  if (f.subjects?.length) AND.push({ subject: { code: { in: f.subjects } } });
+  if (f.chapterIds?.length) AND.push({ chapterId: { in: f.chapterIds } });
   if (f.topicId) AND.push({ topicId: f.topicId });
-  if (f.patternId) AND.push({ patterns: { some: { patternId: f.patternId } } });
+  if (f.patternIds?.length) AND.push({ patterns: { some: { patternId: { in: f.patternIds } } } });
   if (f.difficulty) AND.push({ difficulty: f.difficulty });
-  if (f.year) AND.push({ examYear: f.year });
+  if (f.years?.length) AND.push({ examYear: { in: f.years } });
+  if (f.yearFrom) AND.push({ examYear: { gte: f.yearFrom } });
+  if (f.yearTo) AND.push({ examYear: { lte: f.yearTo } });
+  if (f.tiers?.length) {
+    const t = f.tiers.filter((x) => x > 0);
+    AND.push({ OR: [...(t.length ? [{ examTier: { in: t } }] : []), ...(f.tiers.includes(0) ? [{ examTier: null }] : [])] });
+  }
+  if (f.excludeIds?.length) AND.push({ id: { notIn: f.excludeIds } });
+  if (f.bookmarkTag) AND.push({ states: { some: { userId, bookmarked: true, ...(f.bookmarkTag === "any" ? {} : { bookmarkTags: { has: f.bookmarkTag } }) } } });
+  if (f.errorCategory || f.errorSeverity?.length) {
+    AND.push({ errors: { some: { userId, ...(f.errorCategory ? { category: f.errorCategory as never } : {}), ...(f.errorSeverity?.length ? { severity: { in: f.errorSeverity } } : {}) } } });
+  }
   if (f.source) AND.push({ documentId: f.source });
   if (f.paper) AND.push({ examRaw: f.paper });
   if (f.collectionId) AND.push({ collectionItems: { some: { collectionId: f.collectionId } } });
@@ -81,6 +129,8 @@ export async function buildWhere(userId: string, f: QFilter): Promise<Prisma.Que
     case "overdue": AND.push(st({ dueAt: { lt: startOfToday() }, suspended: false })); break;
     case "mastered": AND.push(st({ mastered: true })); break;
     case "unmastered": AND.push({ states: { none: { userId, mastered: true } } }); break;
+    case "errors": AND.push({ errors: { some: { userId, resolved: false } } }); break;
+    case "inbank": AND.push(st({ inBank: true })); break;
   }
   const review: VStatus[] = ["NEEDS_REVIEW"];
   switch (f.verification) {
@@ -101,14 +151,22 @@ export async function buildWhere(userId: string, f: QFilter): Promise<Prisma.Que
   return { AND };
 }
 
-/** Day boundaries in IST regardless of the server's timezone (Vercel runs in UTC). */
+/** Study-day boundaries in IST regardless of the server's timezone; a day may start at e.g. 4 am. */
 const IST_MS = 5.5 * 3600e3;
-export function startOfToday() {
-  const ist = new Date(Date.now() + IST_MS);
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_MS);
+let defaultDayStart = 4;
+/** The app is single-user in practice: the layout sets the user's "new day begins at" hour once per request. */
+export function setDayStartHour(h: number) { if (Number.isFinite(h) && h >= 0 && h < 24) defaultDayStart = h; }
+export function dayStartHour() { return defaultDayStart; }
+export function startOfToday(hour = defaultDayStart, now = Date.now()) {
+  const shifted = new Date(now + IST_MS - hour * 3600e3);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - IST_MS + hour * 3600e3);
 }
-export function endOfToday() {
-  return new Date(startOfToday().getTime() + 864e5 - 1);
+export function endOfToday(hour = defaultDayStart, now = Date.now()) {
+  return new Date(startOfToday(hour, now).getTime() + 864e5 - 1);
+}
+/** Calendar date (YYYY-MM-DD) of the study day containing `d`. */
+export function studyDate(d: Date | number = Date.now(), hour = defaultDayStart) {
+  return new Date(new Date(d).getTime() + IST_MS - hour * 3600e3).toISOString().slice(0, 10);
 }
 
 export type PublicOption = { key: string; text: string };
@@ -133,3 +191,7 @@ export const solutionSelect = {
     select: { pattern: { select: { id: true, name: true, slug: true, approach: true, shortcuts: true, traps: true } } },
   },
 } satisfies Prisma.QuestionSelect;
+
+/** Questions a learner can actually answer: no unresolved text and a usable answer key. */
+export const usableWhere = (allowUnusable = false): Prisma.QuestionWhereInput =>
+  allowUnusable ? {} : { textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, answerStatus: { not: "UNRESOLVED" } };
