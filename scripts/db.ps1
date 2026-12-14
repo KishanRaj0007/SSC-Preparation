@@ -29,9 +29,15 @@ $port = 5433
 $taskName = "SSC Prep daily backup"
 
 function Test-Running { & "$bin\pg_ctl.exe" -D $data status *> $null; return $LASTEXITCODE -eq 0 }
-# Never pipe pg_ctl start (| Out-Null, > $null): the database server inherits that pipe and keeps it open,
-# so PowerShell would wait for ever. Its few lines of output go straight to the console instead.
-function Start-Db { & "$bin\pg_ctl.exe" -D $data -o "-p $port" -l $log -w start; if ($LASTEXITCODE -ne 0) { throw "Could not start the database (see .localdb\pg.log)." } }
+# pg_ctl runs in its own hidden window: the database server must not inherit this console or any pipe the caller
+# set up (e.g. "db.ps1 start | Out-Null" or npm capturing output), or the caller would wait for ever.
+function Start-Db {
+  $p = Start-Process -FilePath "$bin\pg_ctl.exe" -ArgumentList @("-D", "`"$data`"", "-o", "`"-p $port`"", "-l", "`"$log`"", "-w", "start") `
+    -WindowStyle Hidden -PassThru
+  $null = $p.Handle  # needed for ExitCode in Windows PowerShell 5.1
+  $p.WaitForExit()   # waits for pg_ctl only (it exits once the server accepts connections), not for the server
+  if ($p.ExitCode -ne 0 -or -not (Test-Running)) { throw "Could not start the database (see .localdb\pg.log)." }
+}
 function Invoke-Psql([string]$db, [string]$sql) {
   $out = & "$bin\psql.exe" -h localhost -p $port -U postgres -d $db -At -c $sql
   if ($LASTEXITCODE -ne 0) { throw "psql failed: $sql" }
