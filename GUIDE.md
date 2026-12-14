@@ -12,8 +12,12 @@ npm run local
 ```
 
 That starts the database (if it isn't already running) and the app. Open **http://localhost:3000** and log in.
-Press `Ctrl+C` in that window to stop the app. The database keeps running in the background. That's fine, and
-it stops by itself when Windows shuts down.
+**When you finish studying:**
+1. In the `npm run local` window press `Ctrl+C`. If it asks *Terminate batch job (Y/N)?*, type `Y` and press Enter.
+2. Then run `npm run db:stop` (prints *server stopped*). This closes the database cleanly.
+
+Leaving the database running is also safe (it uses almost no memory), and the 21:00 backup works either way: if
+the database is stopped, the backup task starts it, makes the dump and stops it again.
 
 Other commands:
 

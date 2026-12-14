@@ -29,7 +29,9 @@ $port = 5433
 $taskName = "SSC Prep daily backup"
 
 function Test-Running { & "$bin\pg_ctl.exe" -D $data status *> $null; return $LASTEXITCODE -eq 0 }
-function Start-Db { & "$bin\pg_ctl.exe" -D $data -o "-p $port" -l $log -w start | Out-Null; if ($LASTEXITCODE -ne 0) { throw "Could not start the database (see .localdb\pg.log)." } }
+# Never pipe pg_ctl start (| Out-Null, > $null): the database server inherits that pipe and keeps it open,
+# so PowerShell would wait for ever. Its few lines of output go straight to the console instead.
+function Start-Db { & "$bin\pg_ctl.exe" -D $data -o "-p $port" -l $log -w start; if ($LASTEXITCODE -ne 0) { throw "Could not start the database (see .localdb\pg.log)." } }
 function Invoke-Psql([string]$db, [string]$sql) {
   $out = & "$bin\psql.exe" -h localhost -p $port -U postgres -d $db -At -c $sql
   if ($LASTEXITCODE -ne 0) { throw "psql failed: $sql" }
