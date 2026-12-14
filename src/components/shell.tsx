@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, BookOpen, Brain, CalendarDays, FileStack, Flame, GraduationCap, Layers, LayoutDashboard, Library,
+  BarChart3, BookOpen, Brain, CalendarDays, Flame, GraduationCap, Layers, LayoutDashboard, Library,
   Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,10 +11,9 @@ const NAV = [
   { group: "Today", items: [
     { href: "/", label: "Command Centre", icon: LayoutDashboard },
     { href: "/revision", label: "Revision", icon: Repeat, badge: "due" as const },
-    { href: "/practice", label: "Practice Arena", icon: Target },
+    { href: "/practice", label: "Practice & Question Bank", icon: Target },
   ]},
   { group: "Learn", items: [
-    { href: "/questions", label: "Question Bank", icon: FileStack },
     { href: "/papers", label: "CGL Papers", icon: ScrollText },
     { href: "/patterns", label: "Patterns", icon: Layers },
     { href: "/theory", label: "Theory Studio", icon: BookOpen },
@@ -48,7 +47,7 @@ export function Shell({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/practice" && path.startsWith("/questions")));
 
   const nav = (
     <nav className="flex flex-col gap-4 px-3 pb-4">
@@ -115,7 +114,7 @@ export function Shell({
           { href: "/", icon: LayoutDashboard, l: "Home" },
           { href: "/revision", icon: Repeat, l: "Revise" },
           { href: "/practice", icon: Target, l: "Practice" },
-          { href: "/questions", icon: FileStack, l: "Bank" },
+          { href: "/mocks", icon: Timer, l: "Mocks" },
           { href: "/analytics", icon: GraduationCap, l: "Progress" },
         ].map((t) => (
           <Link key={t.href} href={t.href} className={cx("flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium", active(t.href) ? "text-violet" : "text-muted")}>

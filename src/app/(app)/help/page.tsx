@@ -27,19 +27,18 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Daily sweep", "Theory recall → flashcards → due PYQs, one after another.", "/revision/sweep"],
     ["Speed drill", "Questions you got right but slowly (or by the long method), with a live count."],
   ]},
-  { title: "Practice Arena", href: "/practice", features: [
-    ["Multi-select filters", "Subjects, chapters, patterns, years (range or several), tier, status, bookmark reason, mistake type. A live match count updates as you change them."],
-    ["Sort and batches", "Sequential, newest, random, slowest, most-missed; batch size with a Next batch button that never repeats a question."],
-    ["Hard cap", "Auto-submits a question when its target time runs out."],
-    ["Silent timer", "Hides the clock; time is still recorded."],
+  { title: "Practice & Question Bank", href: "/practice", features: [
+    ["One filter for both", "Subjects, chapters, patterns, years (range or several), tier, status, bookmark reason, mistake type, verification. A live count shows how many answerable questions match."],
+    ["Start practice", "Launches a set straight from the filter: order (sequential, newest, random, slowest, most-missed), batch size with a Next batch button that never repeats a question."],
+    ["Show questions (the bank)", "Lists every matching question with code, chapter, source, tier, verification and your colour; click one to open, correct or verify it.", "/practice#questions"],
+    ["More from this filter", "Timed custom mock, add all matches to a collection, or push them into today's revision."],
+    ["Hard cap & silent timer", "Hard cap auto-submits at the target time; silent timer hides the clock (time is still recorded)."],
     ["After a miss", "Test me on 2 similar PYQs (same pattern, else same chapter), Error Notebook panel with fix and trap notes."],
     ["Flags", "Bookmark with a reason, Solved via long method (keeps it in the speed queue), Retire, Add to revision bank, Make flashcard."],
-    ["Sessions", "Delete one session or clear all; attempts and progress are kept."],
+    ["Sessions", "Resume or delete a session, or clear finished ones; attempts and progress are kept."],
   ]},
-  { title: "Question Bank & Papers", href: "/questions", features: [
-    ["Filters", "Tier filter, year range and multiple years, all practice filters, five sort orders."],
-    ["Launch from this filter", "Start a practice set (count, batch, hard cap), a timed custom mock, add all to a collection or push them into revision."],
-    ["CGL Papers", "Per shift: status, your practice score per section, hide completed, Untimed practice or Timed simulation (recorded in Mock History).", "/papers"],
+  { title: "CGL Papers", href: "/papers", features: [
+    ["Per shift", "Status, your practice score per section, hide completed, Untimed practice or Timed simulation (recorded in Mock History)."],
   ]},
   { title: "Patterns", href: "/patterns", features: [
     ["Total attempts", "Every answer given on the pattern's questions, re-attempts included."],

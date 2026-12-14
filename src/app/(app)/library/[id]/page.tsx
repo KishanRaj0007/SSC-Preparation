@@ -43,7 +43,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
       <AutoRefresh active={running} />
       <PageHeader kicker={`${SUBJECT_SHORT[doc.subject.code]} · ${doc.fileName}`} title={doc.title}
         subtitle={`${doc.pageCount} pages · ${doc.kind ?? "not probed yet"} · parser ${doc.parserProfile} · status ${doc.status.toLowerCase()}`}
-        actions={<Link href={`/questions?source=${doc.id}`} className="btn btn-ghost btn-sm">Browse its questions</Link>} />
+        actions={<Link href={`/practice?source=${doc.id}#questions`} className="btn btn-ghost btn-sm">Browse its questions</Link>} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {stat("Pages total", doc.pageCount)}{stat("Pages processed", count("DONE") + count("SKIPPED"), "text-ok")}{stat("Need review", count("NEEDS_REVIEW"), "text-warn")}{stat("Failed", count("FAILED"), "text-bad")}
         {stat("Questions extracted", fmt(Number(q.total)))}{stat("With answer key", fmt(Number(q.answered)))}{stat("Fully verified", fmt(Number(q.verified)), "text-ok")}{stat("Q needing review", fmt(Number(q.review)), "text-warn")}

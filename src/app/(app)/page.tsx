@@ -235,8 +235,8 @@ export default async function Dashboard() {
       {/* data integrity */}
       <Card title="Question-bank integrity" action={<span className="text-xs text-muted">Unresolved and keyless questions are never served in practice, revision or the mission.</span>}>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <Link href="/questions?verification=verified"><Stat label="With answer key" value={fmt(bank.answered)} sub={pct(bank.total ? bank.answered / bank.total : 0)} /></Link>
-          <Link href="/questions?verification=verified"><Stat label="Key confirmed" value={fmt(bank.answerConfirmed)} sub="verified status" tone="green" /></Link>
+          <Link href="/practice?verification=verified#questions"><Stat label="With answer key" value={fmt(bank.answered)} sub={pct(bank.total ? bank.answered / bank.total : 0)} /></Link>
+          <Link href="/practice?verification=verified#questions"><Stat label="Key confirmed" value={fmt(bank.answerConfirmed)} sub="verified status" tone="green" /></Link>
           <Stat label="With solution" value={fmt(bank.solved)} sub={pct(bank.total ? bank.solved / bank.total : 0)} />
           <Link href="/review?tab=solution_missing" className="hover:opacity-90"><Stat label="Missing solution" value={fmt(bank.total - bank.solved)} tone={bank.total - bank.solved ? "yellow" : undefined} sub="open queue →" /></Link>
           <Link href="/review?tab=needs_review" className="hover:opacity-90"><Stat label="Needs review" value={fmt(bank.review)} tone={bank.review ? "yellow" : undefined} sub="open queue →" /></Link>

@@ -144,7 +144,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <thead className="sticky top-0 bg-panel text-left text-xs text-muted"><tr><th className="py-1">Chapter</th><th>Unique</th><th>Verified</th><th>Usable</th><th>Attempted</th><th>Mastered</th><th>Accuracy</th><th>Avg</th><th>Flags</th></tr></thead>
               <tbody>{chapters.filter((c) => c.total > 0).map((c) => (
                 <tr key={c.id} className="border-t border-line align-top">
-                  <td className="py-1.5"><Link prefetch={false} href={`/questions?chapter=${c.id}`} className="hover:text-violet"><SubjectDot code={c.subject} /> {c.name}</Link></td>
+                  <td className="py-1.5"><Link prefetch={false} href={`/practice?chapter=${c.id}#questions`} className="hover:text-violet"><SubjectDot code={c.subject} /> {c.name}</Link></td>
                   <td>{c.total}</td><td>{c.verified}</td><td>{c.usable}</td>
                   <td>{c.attempted} <span className="text-xs text-faint">({Math.round((100 * c.attempted) / c.total)}%)</span></td>
                   <td>{c.mastered}</td><td>{pct(c.accuracy)}</td><td>{c.avgSec ? `${Math.round(c.avgSec)}s` : "—"}</td>

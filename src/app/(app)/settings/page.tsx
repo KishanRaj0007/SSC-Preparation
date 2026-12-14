@@ -80,7 +80,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </Card>
           <Card title="Speed targets (seconds per question)">
             <p className="mb-2 text-xs text-muted">Tier-I pace is used for Tier-I PYQs and mocks, Tier-II pace for Tier-II ones (unknown tier → Tier-I). Slower than 1.5× target = “slow” (repeats the rung); over 2× = ego trap.</p>
-            <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th /> {SUBJECTS.map((k) => <th key={k}>{SUBJECT_SHORT[k]}</th>)}</tr></thead>
+            <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th />{SUBJECTS.map((k) => <th key={k}>{SUBJECT_SHORT[k]}</th>)}</tr></thead>
               <tbody>
                 <tr><td className="pr-2 text-xs text-muted">Tier-I</td>{SUBJECTS.map((k) => <td key={k} className="pr-1"><input type="number" name={`t1_${k}`} defaultValue={s.targetSeconds[k]} className="input !px-1.5" /></td>)}</tr>
                 <tr><td className="pr-2 text-xs text-muted">Tier-II</td>{SUBJECTS.map((k) => <td key={k} className="pr-1 pt-1"><input type="number" name={`t2_${k}`} defaultValue={s.targetSecondsT2[k]} className="input !px-1.5" /></td>)}</tr>

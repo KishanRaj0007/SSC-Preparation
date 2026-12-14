@@ -36,7 +36,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           ))}
         </ul>
       )}
-      {counts[TABS.findIndex(([k]) => k === tab)] > 60 && <Link href={`/questions?verification=${tab}&dupes=1`} className="text-sm text-violet">See all in the question bank →</Link>}
+      {counts[TABS.findIndex(([k]) => k === tab)] > 60 && <Link href={`/practice?verification=${tab}&dupes=1#questions`} className="text-sm text-violet">See all in the question bank →</Link>}
     </div>
   );
 }

@@ -29,13 +29,20 @@ export async function bankToRevision(fd: FormData) {
   redirect(`/revision?pushed=${rows.length}`);
 }
 
+/** Back to Practice with the same filter applied and an error message. */
+function backWithError(fd: FormData, msg: string): never {
+  const q = new URLSearchParams(String(fd.get("query") ?? ""));
+  q.set("error", msg);
+  redirect(`/practice?${q}#questions`);
+}
+
 /** Adds the filtered questions (up to 500) to a collection, creating it when a new name is given. */
 export async function bankToCollection(fd: FormData) {
   const u = await requireUser();
   let cid = String(fd.get("collection") ?? "");
   const name = String(fd.get("newName") ?? "").trim();
   if (name) cid = (await db.collection.create({ data: { userId: u.id, name } })).id;
-  if (!cid || !(await db.collection.count({ where: { id: cid, userId: u.id } }))) redirect("/questions?error=Pick%20or%20name%20a%20collection");
+  if (!cid || !(await db.collection.count({ where: { id: cid, userId: u.id } }))) backWithError(fd, "Pick or name a collection");
   const rows = await matching(u.id, fd, 500);
   await db.collectionItem.createMany({ data: rows.map((r) => ({ collectionId: cid, questionId: r.id })), skipDuplicates: true });
   redirect(`/notes?tab=collections&added=${rows.length}`);
@@ -49,7 +56,7 @@ export async function bankMock(fd: FormData) {
   const negative = Number(fd.get("negative") ?? 0.5);
   const all = await matching(u.id, fd, 4000, true);
   const pick = all.sort(() => Math.random() - 0.5).slice(0, n);
-  if (!pick.length) redirect("/questions?error=No%20answerable%20questions%20match");
+  if (!pick.length) backWithError(fd, "No answerable questions match");
   const bySubj = new Map<string, string[]>();
   for (const r of pick) bySubj.set(r.subject.code, [...(bySubj.get(r.subject.code) ?? []), r.id]);
   const layout = [...bySubj.entries()].map(([s, ids]) => ({ key: s.toLowerCase(), ids }));
