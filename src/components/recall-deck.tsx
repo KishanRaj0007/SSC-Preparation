@@ -4,7 +4,22 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Md } from "./markdown";
 
-export type RecallItem = { id: string; front: string; back: string; meta?: string; href?: string };
+export type Box = { x: number; y: number; w: number; h: number };
+export type RecallItem = { id: string; front: string; back: string; meta?: string; href?: string; image?: string; occlusions?: Box[] };
+
+/** Card picture with image-occlusion masks: opaque on the front, outlined once revealed. */
+export function OccludedImage({ src, boxes = [], revealed }: { src: string; boxes?: Box[]; revealed: boolean }) {
+  return (
+    <div className="relative mt-3 inline-block max-w-full">
+      <img src={src} alt="" className="block max-h-[55vh] max-w-full rounded border border-line" />
+      {boxes.map((b, k) => (
+        <div key={k} className={`absolute rounded-sm ${revealed ? "border-2 border-ok bg-ok/10" : "bg-violet"}`} style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}>
+          {!revealed && <span className="absolute inset-0 grid place-items-center text-xs font-bold text-white">{k + 1}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
 const GRADES = [
   { r: 0, label: "Forgot", cls: "btn-ghost text-bad", key: "1" },
   { r: 1, label: "Hard", cls: "btn-ghost text-warn", key: "2" },
@@ -62,6 +77,7 @@ export function RecallDeck({ items: initial, type, doneHref, doneLabel }: { item
       <div className="flex items-center justify-between text-xs text-muted"><span>{i + 1} / {items.length}</span><span>{item.meta}</span></div>
       <div className="card min-h-48 p-6">
         <Md>{item.front}</Md>
+        {item.image && <OccludedImage src={item.image} boxes={item.occlusions} revealed={shown} />}
         {shown && <div className="rise mt-5 border-t border-line pt-4"><Md>{item.back}</Md>{item.href && <Link href={item.href} className="mt-2 inline-block text-xs text-violet">Open full item →</Link>}</div>}
       </div>
       {!shown ? (

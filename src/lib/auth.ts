@@ -87,6 +87,7 @@ export type UserSettings = {
   targetSeconds?: Partial<Record<Subj, number>>;
   targetSecondsT2?: Partial<Record<Subj, number>>;
   quotas?: Partial<Record<Subj, number>>; // new PYQs per day per subject
+  subjectHours?: Partial<Record<Subj, number>>; // planned study hours per day per subject
   examDate?: string;
   theme?: "dark" | "light";
   dayStartHour?: number; // the study day begins at this hour (IST)
@@ -94,7 +95,8 @@ export type UserSettings = {
   dayTypes?: Record<string, DayType>; // "2027-01-05": "revision"
   silentTimer?: boolean;
   targetScore?: number; // Tier-II Paper-I target (out of 390)
-  backup?: { driveEnabled?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
+  bufferDays?: number; // days before the exam kept free for pure revision (pacing)
+  backup?: { driveEnabled?: boolean; driveDump?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
   lastJsonBackupAt?: string;
   lastJsonBackupAttempts?: number;
 };
@@ -110,12 +112,14 @@ export const DEFAULT_SETTINGS = {
   targetSeconds: T1,
   targetSecondsT2: T2,
   quotas: { MATH: 15, REASONING: 15, ENGLISH: 15, GA: 25, COMPUTER: 5 } as Record<Subj, number>,
+  subjectHours: { MATH: 2, REASONING: 1, ENGLISH: 1.5, GA: 1, COMPUTER: 0.5 } as Record<Subj, number>,
+  bufferDays: 30,
   dayStartHour: 4,
   streakMinutes: 5,
   dayTypes: {} as Record<string, DayType>,
   silentTimer: false,
   targetScore: 340,
-  backup: { driveEnabled: false, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
+  backup: { driveEnabled: false, driveDump: true, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
 };
 
 export type Settings = ReturnType<typeof settingsOf>;
@@ -131,6 +135,7 @@ export function settingsOf(u: { settings: unknown }) {
     targetSeconds: { ...T1, ...(legacy ? {} : s.targetSeconds ?? {}) } as Record<Subj, number>,
     targetSecondsT2: { ...T2, ...(legacy ? s.targetSeconds : s.targetSecondsT2 ?? {}) } as Record<Subj, number>,
     quotas,
+    subjectHours: { ...DEFAULT_SETTINGS.subjectHours, ...(s.subjectHours ?? {}) } as Record<Subj, number>,
     dailyNewTarget: Object.values(quotas).reduce((a, b) => a + (b || 0), 0),
     dayTypes: s.dayTypes ?? {},
     backup: { ...DEFAULT_SETTINGS.backup, ...(s.backup ?? {}) },

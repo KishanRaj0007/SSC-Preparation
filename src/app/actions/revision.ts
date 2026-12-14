@@ -39,7 +39,7 @@ export async function smoothOverdue(fd: FormData) {
 
 /** Pull ahead: bring the next N upcoming reviews (within 14 days) into today. */
 export async function pullAhead(fd: FormData) {
-  const u = await requireUser();
+  await requireUser();
   const n = Math.min(300, Math.max(1, Number(fd.get("count") ?? 20) || 20));
   redirect(`/practice/start?mode=revision&scope=ahead&limit=${n}`);
 }

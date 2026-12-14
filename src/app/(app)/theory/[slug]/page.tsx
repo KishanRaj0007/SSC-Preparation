@@ -1,7 +1,9 @@
 import { Play } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { deleteTheory } from "@/app/actions/content";
 import { cardFromTheory } from "@/app/actions/study";
+import { fileUrl } from "@/lib/constants";
 import { Md } from "@/components/markdown";
 import { TheoryForm } from "@/components/theory-form";
 import { Card, PageHeader, SUBJECT_SHORT } from "@/components/ui";
@@ -23,10 +25,11 @@ export default async function TheoryItemPage({ params, searchParams }: { params:
   });
   if (!t) notFound();
   const st = t.states[0];
+  const chapters = edit ? await db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, subject: { select: { code: true } } } }) : [];
   const owner = user.role === "OWNER";
   return (
     <div className="space-y-5">
-      <PageHeader kicker={`${SUBJECT_SHORT[t.subject.code]} · ${t.kind.toLowerCase()}${t.chapter ? ` · ${t.chapter.name}` : ""}`} title={t.title}
+      <PageHeader kicker={`${SUBJECT_SHORT[t.subject.code]} · ${t.kind === "CUSTOM" ? t.customKind ?? "custom" : t.kind.toLowerCase()}${t.chapter ? ` · ${t.chapter.name}` : ""}`} title={t.title}
         actions={owner ? <Link href={edit ? `/theory/${t.slug}` : `/theory/${t.slug}?edit=1`} className="btn btn-ghost btn-sm">{edit ? "Close editor" : "Edit"}</Link> : null} />
       <div className="flex flex-wrap gap-1.5 text-xs">
         <span className={`chip ${t.verified ? "chip-green" : "chip-yellow"}`}>{t.verified ? "verified" : "not verified yet — check against a standard text"}</span>
@@ -35,11 +38,12 @@ export default async function TheoryItemPage({ params, searchParams }: { params:
         {st && <span className="chip">reviewed {st.reviews}× · next {st.dueAt?.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) ?? "—"}</span>}
       </div>
       {edit && owner ? (
-        <Card title="Edit theory"><TheoryForm item={{ ...t, subject: t.subject.code, asOf: t.asOf?.toISOString().slice(0, 10) ?? "" }} /></Card>
+        <Card title="Edit theory"><TheoryForm chapters={chapters.map((c) => ({ id: c.id, name: c.name, subject: c.subject.code }))} item={{ ...t, subject: t.subject.code, asOf: t.asOf?.toISOString().slice(0, 10) ?? "" }} /></Card>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <div className="space-y-5">
             <Card><Md>{t.body}</Md></Card>
+            {t.imageKey && <Card title="Photo"><a href={fileUrl(t.imageKey)} target="_blank" rel="noreferrer"><img src={fileUrl(t.imageKey)} alt={t.title} className="max-h-[70vh] rounded border border-line" /></a></Card>}
             {t.example && <Card title="Worked example"><Md>{t.example}</Md></Card>}
           </div>
           <div className="space-y-5">
@@ -55,6 +59,7 @@ export default async function TheoryItemPage({ params, searchParams }: { params:
                 ))}</ul>
               )}
             </Card>
+            {owner && (t.origin === "user" || t.origin === "ai") && <form action={deleteTheory}><input type="hidden" name="id" value={t.id} /><button className="btn btn-ghost btn-sm w-full text-bad">Delete this item</button></form>}
             {t.sourceNote && <Card title="Source"><p className="text-sm text-muted">{t.sourceNote}</p></Card>}
           </div>
         </div>

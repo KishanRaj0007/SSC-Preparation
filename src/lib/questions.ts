@@ -92,7 +92,15 @@ export async function searchIds(q: string, limit = 3000): Promise<string[]> {
   return like.map((r) => r.id);
 }
 
-export async function buildWhere(userId: string, f: QFilter): Promise<Prisma.QuestionWhereInput> {
+export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.QuestionWhereInput> {
+  // single-value fields (older callers) are folded into the multi-value ones
+  const f: QFilter = {
+    ...f0,
+    subjects: f0.subjects?.length ? f0.subjects : f0.subject ? [f0.subject] : undefined,
+    chapterIds: f0.chapterIds?.length ? f0.chapterIds : f0.chapterId ? [f0.chapterId] : undefined,
+    patternIds: f0.patternIds?.length ? f0.patternIds : f0.patternId ? [f0.patternId] : undefined,
+    years: f0.years?.length ? f0.years : f0.year ? [f0.year] : undefined,
+  };
   const AND: Prisma.QuestionWhereInput[] = [];
   if (!f.includeDuplicates) AND.push({ duplicateOfId: null });
   if (f.subjects?.length) AND.push({ subject: { code: { in: f.subjects } } });

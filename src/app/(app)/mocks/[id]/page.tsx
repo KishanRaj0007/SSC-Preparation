@@ -29,7 +29,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   const questions = await Promise.all(qs.map(async (q) => ({
     id: q.id, text: q.text, options: q.options as { key: string; text: string }[], hasDiagram: q.hasDiagram, diagram: q.imageKey ? await readUrl(q.imageKey) : null,
   })));
-  // eslint-disable-next-line react-hooks/purity -- server render: the player syncs its clock to this timestamp
+  // server render: the player syncs its clock to this timestamp
   const serverNow = Date.now();
   return (
     <div className="space-y-3">

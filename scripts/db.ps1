@@ -60,6 +60,14 @@ switch ($Action) {
       & "$bin\pg_dump.exe" -h localhost -p $port -U postgres -Fc -f $out ssc
       if ($LASTEXITCODE -ne 0) { if (Test-Path $out) { Remove-Item $out }; throw "pg_dump failed." }
       Write-Host ("Backup written to {0} ({1:N1} MB)" -f $out, ((Get-Item $out).Length / 1MB))
+      # Google Drive (optional, only when GOOGLE_CLIENT_ID is set in .env): uploads the JSON backup of every
+      # user who switched daily Drive backup on in Settings, plus this dump for the owner.
+      $envFile = Join-Path $root ".env"
+      if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^\s*GOOGLE_CLIENT_ID\s*=\s*"?[^"\s]+' -Quiet)) {
+        Push-Location $root
+        try { & npx.cmd tsx --env-file=.env -r ./scripts/server-only-stub.cjs scripts/drive-backup.ts --dump $out } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Google Drive upload failed: Settings -> Backup shows the reason." }
+      }
     } finally {
       if ($startedHere) { & "$bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Null }
     }

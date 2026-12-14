@@ -83,7 +83,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
           {problem.length > 60 && sp.show !== "all" && <Link href={`/library/${id}?show=all`} className="text-xs text-violet">show all</Link>}
           {owner && problem.length > 0 && (
             <form action={retryPages} className="mt-3 flex gap-2"><input type="hidden" name="documentId" value={id} />
-              <select name="engine" className="input !w-auto !py-1.5 text-sm"><option value="">Same engine</option><option value="tesseract">Tesseract OCR (free)</option><option value="claude">Claude vision (paid API)</option><option value="text">PDF text layer</option></select>
+              <select name="engine" className="input !w-auto !py-1.5 text-sm"><option value="">Same engine</option><option value="tesseract">Tesseract OCR (free)</option><option value="claude">Claude vision (paid API)</option><option value="text">PDF text layer</option><option value="hybrid">Hybrid per page (experimental, untested)</option></select>
               <button className="btn btn-ghost btn-sm"><RefreshCw className="h-3.5 w-3.5" /> Re-extract these pages</button></form>
           )}
         </Card>

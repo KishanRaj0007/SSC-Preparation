@@ -1,7 +1,7 @@
 "use client";
 import {
   BarChart3, BookOpen, Brain, CalendarDays, FileStack, Flame, GraduationCap, Layers, LayoutDashboard, Library,
-  Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText } from "lucide-react";
+  Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -22,6 +22,7 @@ const NAV = [
   ]},
   { group: "Improve", items: [
     { href: "/mocks", label: "Mock Tests", icon: Timer },
+    { href: "/typing", label: "DEST Typing", icon: Keyboard },
     { href: "/errors", label: "Error Notebook", icon: TriangleAlert },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/planner", label: "Planner", icon: CalendarDays },
@@ -31,6 +32,8 @@ const NAV = [
     { href: "/library", label: "PDF Library", icon: Library },
     { href: "/review", label: "Verification", icon: ShieldCheck },
     { href: "/settings", label: "Settings & Backup", icon: Settings },
+    { href: "/profile", label: "Profile", icon: UserRound },
+    { href: "/help", label: "Help: all features", icon: CircleHelp },
   ]},
 ];
 

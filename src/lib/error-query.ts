@@ -23,6 +23,7 @@ export function errorWhere(userId: string, sp: ESP): Prisma.ErrorEntryWhereInput
     ...(sp.origin ? { origin: String(sp.origin) } : {}),
     ...(sp.mock ? { mockAttemptId: String(sp.mock) } : {}),
     ...(sp.relapsed === "1" ? { relapsed: true } : {}),
+    ...(sp.qid ? { questionId: String(sp.qid) } : {}),
     question: {
       ...(subjects.length ? { subject: { code: { in: subjects } } } : {}),
       ...(chapters.length ? { chapterId: { in: chapters } } : {}),

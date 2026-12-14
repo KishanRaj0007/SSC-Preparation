@@ -35,7 +35,8 @@ export function MockPlayer({ id, title, questions, sections, lock, noPause, dead
   const firstOf = (sec: number) => sections[Math.min(sec, sections.length - 1)]?.ids[0] ?? order[0];
   const [cur, setCur] = useState(() => (lock ? firstOf(st0.sec ?? 0) : order[0]));
   const [resp, setResp] = useState<Record<string, R>>(() => (cur && !initial[cur] ? { ...initial, [cur]: blank() } : initial));
-  const offset = useRef(0);
+  // server clock minus browser clock; set from the page render, refreshed by every autosave reply
+  const [offset, setOffset] = useState(() => serverNow - Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [confirm, setConfirm] = useState<"" | "test" | "section">("");
   const [saving, setSaving] = useState<"idle" | "saving" | "error">("idle");
@@ -46,13 +47,13 @@ export function MockPlayer({ id, title, questions, sections, lock, noPause, dead
   const dirty = useRef(false);
   const respRef = useRef(resp);
   useEffect(() => { respRef.current = resp; }, [resp]);
-  useEffect(() => { offset.current = serverNow - Date.now(); enteredAt.current = performance.now(); }, [serverNow]);
+  useEffect(() => { enteredAt.current = performance.now(); }, [serverNow]);
 
   const secIdx = lock ? st.sec ?? 0 : sections.findIndex((s) => s.ids.includes(cur));
   const allowed = (qid: string) => !lock || sections[st.sec ?? 0]?.ids.includes(qid);
   const secOfCur = sections.find((s) => s.ids.includes(cur));
   const paused = !!st.pausedAt;
-  const clock = now + offset.current;
+  const clock = now + offset;
   const endsAt = lock && st.secEndsAt ? st.secEndsAt : deadlineAt;
   const left = paused ? endsAt - (st.pausedAt ?? clock) : endsAt - clock;
 
@@ -82,7 +83,7 @@ export function MockPlayer({ id, title, questions, sections, lock, noPause, dead
       dirty.current = false;
       if (j.state) setSt(j.state);
       if (j.deadlineAt) setDeadline(j.deadlineAt);
-      if (j.serverNow) offset.current = j.serverNow - Date.now();
+      if (j.serverNow) setOffset(j.serverNow - Date.now());
       return j as { submitted: boolean; state?: St };
     } catch {
       setSaving("error");

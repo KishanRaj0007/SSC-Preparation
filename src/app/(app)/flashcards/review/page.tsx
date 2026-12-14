@@ -4,7 +4,7 @@ import { RecallDeck } from "@/components/recall-deck";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { endOfToday } from "@/lib/questions";
-import { readUrl } from "@/lib/storage";
+import { fileUrl } from "@/lib/constants";
 
 export const metadata = { title: "Flashcard review" };
 
@@ -24,10 +24,10 @@ export default async function CardReview({ searchParams }: { searchParams: Promi
   const take = Math.min(300, Number(sp.limit ?? 150) || 150);
   let cards = await db.flashcard.findMany({ where, orderBy: { dueAt: "asc" }, take: sp.shuffle === "1" ? 1000 : take });
   if (sp.shuffle === "1") cards = cards.sort(() => Math.random() - 0.5).slice(0, take);
-  const items = await Promise.all(cards.map(async (c) => ({
+  const items = cards.map((c) => ({
     id: c.id, front: c.front, back: c.back, meta: c.deck, href: c.questionId ? `/questions/${c.questionId}` : undefined,
-    image: c.imageKey ? await readUrl(c.imageKey) : undefined, occlusions: (c.occlusions as { x: number; y: number; w: number; h: number }[]) ?? [],
-  })));
+    image: c.imageKey ? fileUrl(c.imageKey) : undefined, occlusions: (c.occlusions as { x: number; y: number; w: number; h: number }[]) ?? [],
+  }));
   const then = sp.then?.startsWith("/") ? sp.then : undefined;
   return (
     <div className="space-y-5">

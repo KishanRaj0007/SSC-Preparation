@@ -100,6 +100,33 @@ Each day it then also copies the newest dump to `<folder>\backups` and any new p
 `<folder>\storage` (it never deletes anything there). With the code on GitHub plus that folder, everything can be
 rebuilt (section 3). In-app, *Settings → Download full backup* exports your personal progress only, as JSON.
 
+**JSON backup vs `.dump`: they are not the same.** The `.dump` is the whole database (question bank + everyone's
+progress) and is restored with `scripts\db.ps1 restore`. The JSON file is only *your* progress (attempts, revision
+schedule, mocks, errors, notes, cards, theory, planner, settings); it is small, readable, and restored inside the app
+(*Settings → Backup → Restore*) with a **dry run** first, section-by-section ticks and a **Protect verified records**
+option. Keep both.
+
+### Google Drive backup (free, optional)
+Uploads a backup to a folder **"CGL Prep OS backups"** in your Google Drive and keeps the newest 14 there. The app uses
+only the `drive.file` permission, so it can see the files it made and nothing else in your Drive. It costs nothing.
+
+1. Go to <https://console.cloud.google.com/>, create a project (any name), then *APIs & Services → Library* and
+   enable **Google Drive API**.
+2. *APIs & Services → OAuth consent screen*: User type **External**, fill in the app name and your e-mail, add the
+   scope `.../auth/drive.file`. Under *Audience/Publishing status* click **Publish app** (otherwise Google expires
+   the connection every 7 days). Google shows an "unverified app" warning when you connect: it is your own app,
+   click *Advanced → Go to …*.
+3. *APIs & Services → Credentials → Create credentials → OAuth client ID*, type **Web application**, authorised
+   redirect URI `http://localhost:3000/api/drive/callback`.
+4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and add
+   `INTEGRATION_KEY` (any random 24+ characters; the command is in `.env.example`). Restart `npm run local`.
+5. In the app: *Settings → Backup → Connect Google Drive*, allow access, and switch **Daily Drive backup** on.
+   *Back up now* tests it at once. The status line shows the last backup, like WhatsApp's chat backup.
+
+The 21:00 Windows task then uploads your JSON backup and, if *Also upload the database dump* is on, the `.dump`
+file too. If the PC was off at 21:00, it runs when the PC is next on. If you change `INTEGRATION_KEY` or Google
+revokes access, the status line says so: click *Connect Google Drive* again.
+
 ## 3. Setting it up on another PC (from GitHub)
 
 1. Install Node.js 20+, Python 3.11+, PostgreSQL 15+ (and optionally Tesseract OCR).

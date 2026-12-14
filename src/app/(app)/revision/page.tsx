@@ -20,8 +20,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
     db.$queryRaw<{ code: string; color: string; overdue: boolean; n: bigint }[]>`
       SELECT s.code, qs.color, qs."dueAt" < ${sod} AS overdue, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId" JOIN "Subject" s ON s.id=q."subjectId"
       WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eod} GROUP BY 1,2,3`,
-    db.$queryRaw<{ day: Date; n: bigint }[]>`
-      SELECT date_trunc('day', "dueAt" + interval '330 minutes') AS day, count(*) n FROM "QuestionState"
+    db.$queryRaw<{ day: string; n: bigint }[]>`
+      SELECT to_char(("dueAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) n FROM "QuestionState"
       WHERE "userId"=${user.id} AND NOT suspended AND "retiredAt" IS NULL AND "dueAt" > ${eod} AND "dueAt" < ${eod}::timestamptz + interval '14 days' GROUP BY 1 ORDER BY 1`,
     db.flashcard.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.theoryState.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
@@ -119,10 +119,10 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
           <div className="relative flex h-44 items-end gap-1.5">
             <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-bad/50" style={{ bottom: `${(s.dailyRevisionCap / maxF) * 100}%` }}><span className="absolute -top-4 right-0 text-[10px] text-bad">cap {s.dailyRevisionCap}</span></div>
             {forecast.map((f) => (
-              <div key={String(f.day)} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${new Date(f.day).toISOString().slice(0, 10)}: ${Number(f.n)}`}>
+              <div key={String(f.day)} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${f.day}: ${Number(f.n)}`}>
                 <span className="text-[10px] text-muted">{Number(f.n)}</span>
                 <div className={`w-full rounded-t ${Number(f.n) > s.dailyRevisionCap ? "bg-bad/70" : "bg-violet/70"}`} style={{ height: `${(Number(f.n) / maxF) * 100}%` }} />
-                <span className="text-[10px] text-faint">{new Date(f.day).toISOString().slice(8, 10)}</span>
+                <span className="text-[10px] text-faint">{f.day.slice(8, 10)}</span>
               </div>
             ))}
           </div>

@@ -10,9 +10,25 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 // ── flashcards ──
 export async function createCard(fd: FormData) {
   const u = await requireUser();
-  const front = str(fd, "front"), back = str(fd, "back");
+  const imageKey = str(fd, "imageKey");
+  const img = imageKey && imageKey.startsWith(`user/${u.id}/`) ? imageKey : null;
+  let occlusions: { x: number; y: number; w: number; h: number }[] = [];
+  try {
+    const raw = JSON.parse(str(fd, "occlusions") || "[]");
+    if (Array.isArray(raw)) occlusions = raw.filter((b) => [b?.x, b?.y, b?.w, b?.h].every((v) => typeof v === "number" && v >= 0 && v <= 100)).slice(0, 40);
+  } catch { /* ignore malformed masks */ }
+  const front = str(fd, "front") || (img && occlusions.length ? "What is hidden under the masks?" : "");
+  const back = str(fd, "back") || (img ? "(see picture)" : "");
   if (!front || !back) return;
-  await db.flashcard.create({ data: { userId: u.id, deck: str(fd, "deck") || "General", front, back } });
+  const subject = str(fd, "subject");
+  const chapterId = str(fd, "chapterId");
+  const chapter = chapterId ? await db.chapter.findUnique({ where: { id: chapterId }, select: { id: true } }) : null;
+  await db.flashcard.create({
+    data: {
+      userId: u.id, deck: str(fd, "deck") || "General", front, back, imageKey: img, occlusions: img ? occlusions : [],
+      subject: subject && subject in SubjectCode ? (subject as SubjectCode) : null, chapterId: chapter?.id ?? null,
+    },
+  });
   revalidatePath("/flashcards");
 }
 export async function deleteCard(fd: FormData) {
@@ -130,7 +146,9 @@ export async function missionToPlan() {
   const existing = new Set((await db.planTask.findMany({ where: { userId: u.id, day: today }, select: { title: true } })).map((t) => t.title));
   for (const m of items) {
     if (existing.has(m.title)) continue;
-    await db.planTask.create({ data: { userId: u.id, day: today, title: m.title, kind: m.kind === "cards" ? "revision" : m.kind === "new" ? "practice" : m.kind, link: m.href, target: m.count ?? null } });
+    const metric = m.key === "rev" ? "revisions" : m.key.startsWith("new-") ? `new:${m.key.slice(4)}` : m.key === "cards" ? "cards" : m.key === "mock" ? "mock" : m.key === "speed" ? "speed"
+      : m.key.startsWith("weak-") ? `pattern:${m.key.slice(5)}` : m.key.startsWith("pat-") ? `pattern:${m.key.slice(4)}` : m.key === "errors" ? "errors" : null;
+    await db.planTask.create({ data: { userId: u.id, day: today, title: m.title, kind: m.kind === "cards" ? "revision" : m.kind === "new" ? "practice" : m.kind, link: m.href, target: m.target || null, metric } });
   }
   revalidatePath("/planner");
 }

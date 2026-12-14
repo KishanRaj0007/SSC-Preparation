@@ -167,10 +167,13 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   const target = ((cur?.question.examTier === 2 ? targetSecT2 : targetSec)[cur?.question.subject.code ?? ""] ?? 45) * 1000;
 
   // hard cap: when the target time is reached the question locks and whatever is selected is submitted
+  const capHit = hardCap && !res && !paused && !!cur && elapsed >= target && !busy;
   useEffect(() => {
-    if (hardCap && !res && !paused && cur && elapsed >= target && !busy) submit(sel, true);
+    if (!capHit) return;
+    const t = setTimeout(() => submit(sel, true), 0); // submit from a callback, not during the effect body
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elapsed]);
+  }, [capHit]);
 
   const similar = async () => {
     try {

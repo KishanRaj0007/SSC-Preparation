@@ -112,8 +112,11 @@ export async function unlinkDuplicate(fd: FormData) {
 
 const theorySchema = z.object({
   id: z.string().optional(),
-  subject: z.enum(["MATH", "ENGLISH", "GA", "REASONING"]),
-  kind: z.enum(["CONCEPT", "FORMULA", "RULE", "SHORTCUT", "FACT", "EXCEPTION", "MISTAKE", "CONFUSABLE", "VOCAB"]),
+  subject: z.enum(["MATH", "ENGLISH", "GA", "REASONING", "COMPUTER"]),
+  kind: z.enum(["CONCEPT", "FORMULA", "RULE", "SHORTCUT", "FACT", "EXCEPTION", "MISTAKE", "CONFUSABLE", "VOCAB", "CUSTOM"]),
+  customKind: z.string().max(40).optional(),
+  chapterId: z.string().optional(),
+  imageKey: z.string().optional(),
   title: z.string().min(2),
   body: z.string().min(1),
   example: z.string().optional(),
@@ -130,8 +133,13 @@ export async function saveTheory(_: unknown, fd: FormData) {
   if (!p.success) return { error: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
   const d = p.data;
   const subject = await db.subject.findUniqueOrThrow({ where: { code: d.subject } });
+  if (d.kind === "CUSTOM" && !d.customKind?.trim()) return { error: "Give your custom kind a label." };
+  const chapter = d.chapterId ? await db.chapter.findFirst({ where: { id: d.chapterId, subjectId: subject.id } }) : null;
+  const prevImage = d.id ? (await db.theoryItem.findUnique({ where: { id: d.id }, select: { imageKey: true } }))?.imageKey : null;
+  const img = d.imageKey?.trim() || null;
+  if (img && img !== prevImage && !img.startsWith(`user/${u.id}/`)) return { error: "Invalid image." };
   const data = {
-    subjectId: subject.id, kind: d.kind, title: d.title.trim(), body: d.body, example: d.example ?? "", recallPrompt: d.recallPrompt ?? "",
+    subjectId: subject.id, kind: d.kind, customKind: d.kind === "CUSTOM" ? d.customKind!.trim() : null, chapterId: chapter?.id ?? null, imageKey: img, title: d.title.trim(), body: d.body, example: d.example ?? "", recallPrompt: d.recallPrompt ?? "",
     sourceNote: d.sourceNote ?? "", verified: u.role === "OWNER" && d.verified === "on", timeSensitive: d.timeSensitive === "on",
     asOf: d.asOf ? new Date(d.asOf) : null,
   };
@@ -145,4 +153,14 @@ export async function saveTheory(_: unknown, fd: FormData) {
   }
   revalidatePath("/theory");
   return { ok: "Saved.", slug };
+}
+
+/** Owner can delete theory items that came from users or the AI drafts (curated seed items stay). */
+export async function deleteTheory(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  await db.theoryItem.deleteMany({ where: { id, origin: { in: ["user", "ai"] } } });
+  revalidatePath("/theory");
+  const { redirect } = await import("next/navigation");
+  redirect("/theory");
 }

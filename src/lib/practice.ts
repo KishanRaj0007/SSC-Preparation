@@ -74,10 +74,10 @@ export async function recordAttempt(user: { id: string; settings: unknown }, inp
     let dueAt = out.dueAt!;
     if (out.intervalDays >= 7) {
       const pad = Math.ceil(out.intervalDays * 0.1 + 1) * 864e5;
-      const rows = await tx.$queryRaw<{ d: Date; n: bigint }[]>`
-        SELECT date_trunc('day', "dueAt") d, count(*) n FROM "QuestionState"
+      const rows = await tx.$queryRaw<{ d: string; n: bigint }[]>`
+        SELECT to_char(("dueAt" AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') d, count(*) n FROM "QuestionState"
         WHERE "userId"=${user.id} AND "dueAt" BETWEEN ${new Date(dueAt.getTime() - pad)} AND ${new Date(dueAt.getTime() + pad)} GROUP BY 1`;
-      const load = new Map(rows.map((r) => [new Date(r.d).toISOString().slice(0, 10), Number(r.n)]));
+      const load = new Map(rows.map((r) => [r.d, Number(r.n)])); // UTC day keys, as balanceDue uses
       dueAt = balanceDue(dueAt, out.intervalDays, load, s.dailyRevisionCap);
     }
 

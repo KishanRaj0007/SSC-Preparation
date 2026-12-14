@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     const where: Prisma.QuestionStateWhereInput = {
       userId: user.id, suspended: false, retiredAt: null, ...dueWhere,
       ...(sev === "red" ? { color: "red" } : sev === "ry" ? { color: { in: ["red", "yellow"] } } : {}),
-      ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}),
+      question: { textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) },
     };
     const due = await db.questionState.findMany({ where, orderBy: [{ dueAt: "asc" }], select: { questionId: true, color: true } });
     total = due.length;

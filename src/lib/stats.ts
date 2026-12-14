@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
-import { endOfToday, startOfToday } from "./questions";
+import { endOfToday, startOfToday, studyDate } from "./questions";
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -57,38 +57,141 @@ export async function userProgress(userId: string) {
     green: n(r.green), yellow: n(r.yellow), red: n(r.red), attempts: n(r.att), correct: n(r.cor),
     accuracy: n(r.att) ? n(r.cor) / n(r.att) : null, avgSec: r.avg_ms ? Number(r.avg_ms) / 1000 : null,
   }));
-  const dueToday = await db.questionState.count({ where: { userId, suspended: false, dueAt: { lte: endOfToday() } } });
-  const overdue = await db.questionState.count({ where: { userId, suspended: false, dueAt: { lt: startOfToday() } } });
+  const live = { userId, suspended: false, retiredAt: null, question: { textStatus: { not: "UNRESOLVED" as const }, correctKey: { not: null } } };
+  const dueToday = await db.questionState.count({ where: { ...live, dueAt: { lte: endOfToday() } } });
+  const overdue = await db.questionState.count({ where: { ...live, dueAt: { lt: startOfToday() } } });
   const cardsDue = await db.flashcard.count({ where: { userId, dueAt: { lte: endOfToday() } } });
   const theoryDue = await db.theoryState.count({ where: { userId, dueAt: { lte: endOfToday() } } });
   return { subjects, dueToday, overdue, cardsDue, theoryDue };
 }
 
-export async function studyTime(userId: string) {
+/**
+ * Study time and streak. A day counts when it has at least `streakMinutes` of study. Days you mark in the
+ * Planner as revision-only or mock-only count with any activity at all, and rest days are skipped without
+ * breaking the streak.
+ */
+export async function studyTime(userId: string, opts: { streakMinutes?: number; dayTypes?: Record<string, string> } = {}) {
+  const min = opts.streakMinutes ?? 5;
+  const types = opts.dayTypes ?? {};
   const rows = await db.$queryRaw<{ day: Date; minutes: number }[]>`
-    SELECT day, sum(minutes)::float minutes FROM "StudyLog" WHERE "userId"=${userId} AND day > now() - interval '120 days'
+    SELECT day, sum(minutes)::float minutes FROM "StudyLog" WHERE "userId"=${userId} AND day > now() - interval '400 days'
     GROUP BY day ORDER BY day DESC`;
   const map = new Map(rows.map((r) => [new Date(r.day).toISOString().slice(0, 10), r.minutes]));
-  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const today = studyDate();
+  const counts = (d: string) => {
+    const m = map.get(d) ?? 0;
+    const t = types[d];
+    if (t === "revision" || t === "mock") return m > 0 ? "yes" : "no";
+    if (t === "rest") return "skip";
+    return m >= min ? "yes" : "no";
+  };
   let streak = 0;
   for (let i = 0; i < 400; i++) {
     const d = new Date(new Date(today).getTime() - i * 864e5).toISOString().slice(0, 10);
-    if ((map.get(d) ?? 0) >= 5) streak++;
+    const c = counts(d);
+    if (c === "yes") streak++;
+    else if (c === "skip") continue;
     else if (i > 0) break; // today may still be in progress
   }
   const week = [...Array(7)].map((_, i) => {
     const d = new Date(new Date(today).getTime() - (6 - i) * 864e5).toISOString().slice(0, 10);
     return { day: d, minutes: Math.round(map.get(d) ?? 0) };
   });
-  return { todayMin: Math.round(map.get(today) ?? 0), weekMin: week.reduce((a, w) => a + w.minutes, 0), streak, week };
+  const days14 = [...Array(14)].filter((_, i) => (map.get(new Date(new Date(today).getTime() - i * 864e5).toISOString().slice(0, 10)) ?? 0) >= min).length;
+  const heat = [...Array(371)].map((_, i) => {
+    const d = new Date(new Date(today).getTime() - (370 - i) * 864e5).toISOString().slice(0, 10);
+    return { day: d, minutes: Math.round(map.get(d) ?? 0), type: types[d] ?? null };
+  });
+  let best = 0, run = 0;
+  for (const h of heat) { const c = counts(h.day); if (c === "yes") { run++; best = Math.max(best, run); } else if (c === "no" && h.day !== today) run = 0; }
+  return { todayMin: Math.round(map.get(today) ?? 0), weekMin: week.reduce((a, w) => a + w.minutes, 0), streak, best, week, days14, heat, totalMin: rows.reduce((a, r) => a + r.minutes, 0) };
+}
+
+/** What has been done today (for the mission counters, planner tasks and the header). */
+export async function todayProgress(userId: string) {
+  const sod = startOfToday();
+  const rows = await db.$queryRaw<{ code: string; mode: string; first: boolean; n: bigint }[]>`
+    SELECT s.code, a.mode, a."attemptNo" = 1 AS first, count(*) n FROM "Attempt" a JOIN "Question" q ON q.id = a."questionId" JOIN "Subject" s ON s.id = q."subjectId"
+    WHERE a."userId" = ${userId} AND a."createdAt" >= ${sod} GROUP BY 1, 2, 3`;
+  const sum = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).reduce((a, r) => a + n(r.n), 0);
+  const newBySubject: Record<string, number> = {};
+  for (const r of rows) if (r.first) newBySubject[r.code] = (newBySubject[r.code] ?? 0) + n(r.n);
+  const [cards, theory, mocks, speed] = await Promise.all([
+    db.flashcard.count({ where: { userId, lastReviewedAt: { gte: sod } } }),
+    db.theoryState.count({ where: { userId, lastReviewedAt: { gte: sod } } }),
+    db.mockAttempt.count({ where: { userId, submittedAt: { gte: sod } } }),
+    db.attempt.count({ where: { userId, createdAt: { gte: sod }, mode: "speed" } }),
+  ]);
+  return {
+    attempts: sum(() => true), newPyqs: sum((r) => r.first), newBySubject,
+    revisions: sum((r) => !r.first && (r.mode === "revision" || r.mode === "practice" || r.mode === "speed")),
+    cards, theory, recall: cards + theory, mocks, speed,
+  };
+}
+
+/** Run-rate: unattempted answerable PYQs ÷ days left (keeping a buffer for revision), versus the 7-day average. */
+export async function paceStats(userId: string, examDate: string | undefined, bufferDays = 30) {
+  const [left, avg7] = await Promise.all([
+    db.question.count({ where: { duplicateOfId: null, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, states: { none: { userId, attempts: { gt: 0 } } } } }),
+    db.attempt.count({ where: { userId, attemptNo: 1, createdAt: { gte: new Date(startOfToday().getTime() - 7 * 864e5), lt: startOfToday() } } }),
+  ]);
+  const daysLeft = examDate ? Math.ceil((new Date(examDate).getTime() - Date.now()) / 864e5) : null;
+  const usable = daysLeft != null ? Math.max(1, daysLeft - bufferDays) : null;
+  const required = usable ? Math.ceil(left / usable) : null;
+  const avg = Math.round(avg7 / 7);
+  const status = required == null ? null : avg >= required * 1.1 ? "Ahead" : avg >= required * 0.9 ? "On track" : "Behind";
+  return { left, daysLeft, usableDays: usable, required, avg7: avg, status, bufferDays };
+}
+
+/**
+ * Where marks are actually leaking (no "untouched chapter" items here):
+ * negative marking, high-error patterns, slow-but-accurate chapters and the dominant mistake type.
+ */
+export async function markLeaks(userId: string, target: Record<string, number>) {
+  const since = new Date(Date.now() - 30 * 864e5);
+  const [neg, sure, mocks, pats, chs, cat] = await Promise.all([
+    db.attempt.count({ where: { userId, isCorrect: false, createdAt: { gte: since } } }),
+    db.attempt.count({ where: { userId, isCorrect: false, confidence: 3, createdAt: { gte: since } } }),
+    db.mockAttempt.findMany({ where: { userId, submittedAt: { gte: since } }, select: { result: true } }),
+    db.$queryRaw<{ id: string; slug: string; name: string; att: bigint; cor: bigint }[]>`
+      SELECT p.id, p.slug, p.name, count(*) att, count(*) FILTER (WHERE a."isCorrect") cor
+      FROM "Attempt" a JOIN "QuestionPattern" qp ON qp."questionId" = a."questionId" JOIN "Pattern" p ON p.id = qp."patternId"
+      WHERE a."userId" = ${userId} AND a."isCorrect" IS NOT NULL GROUP BY 1,2,3 HAVING count(*) >= 5 ORDER BY count(*) FILTER (WHERE a."isCorrect") ::float / count(*) LIMIT 4`,
+    db.$queryRaw<{ id: string; name: string; code: string; att: bigint; cor: bigint; avg_ms: number }[]>`
+      SELECT c.id, c.name, s.code, count(*) att, count(*) FILTER (WHERE a."isCorrect") cor, avg(a."timeMs")::float avg_ms
+      FROM "Attempt" a JOIN "Question" q ON q.id = a."questionId" JOIN "Chapter" c ON c.id = q."chapterId" JOIN "Subject" s ON s.id = q."subjectId"
+      WHERE a."userId" = ${userId} AND a."isCorrect" IS NOT NULL GROUP BY 1,2,3 HAVING count(*) >= 15`,
+    db.errorEntry.groupBy({ by: ["category"], where: { userId, resolved: false, category: { not: "UNTAGGED" } }, _count: true, orderBy: { _count: { category: "desc" } }, take: 1 }),
+  ]);
+  const items: { tone: "red" | "yellow"; text: string; href: string; marks?: number }[] = [];
+  const mockNeg = mocks.reduce((a, m) => a + Number((m.result as { negativeLoss?: number } | null)?.negativeLoss ?? 0), 0);
+  if (neg > 0) items.push({ tone: "red", marks: neg, text: `Negative marking: ${neg} wrong answers in 30 days = −${neg} marks at Tier-II marking${sure ? `, ${sure} of them answered as "certain"` : ""}${mockNeg ? `; −${mockNeg} in mocks` : ""}. Skip what you cannot narrow to two options.`, href: "/errors?sev=red" });
+  for (const p of pats) {
+    const acc = n(p.cor) / n(p.att);
+    if (acc < 0.65) items.push({ tone: acc < 0.5 ? "red" : "yellow", marks: Math.round((n(p.att) - n(p.cor)) * 4), text: `${p.name}: ${Math.round(acc * 100)}% over ${n(p.att)} attempts.`, href: `/patterns/${p.slug}` });
+  }
+  for (const c of chs) {
+    const acc = n(c.cor) / n(c.att), avg = c.avg_ms / 1000, tgt = target[c.code] ?? 45;
+    if (acc >= 0.7 && avg > tgt * 1.3) items.push({ tone: "yellow", text: `${c.name}: ${Math.round(acc * 100)}% right but ${Math.round(avg)}s per question vs ${tgt}s. Time lost here costs questions elsewhere.`, href: `/practice/start?mode=chapter&chapter=${c.id}&status=slow&hardcap=1` });
+  }
+  if (cat[0] && cat[0]._count >= 3) items.push({ tone: "red", text: `Most common open mistake type: ${cat[0].category.replace(/_/g, " ").toLowerCase()} (${cat[0]._count}).`, href: `/errors?category=${cat[0].category}` });
+  return items.slice(0, 7);
+}
+
+/** Chapters with many PYQs that you have not started, or have not touched for 14+ days. */
+export async function untouchedChapters(userId: string) {
+  const ch = await chapterStats(userId);
+  const fresh = ch.filter((c) => c.attempted === 0 && c.total >= 20).sort((a, b) => b.total - a.total).slice(0, 5);
+  const stale = ch.filter((c) => c.attempted > 0 && c.last && Date.now() - new Date(c.last).getTime() > 14 * 864e5).slice(0, 3);
+  return { fresh, stale };
 }
 
 export async function recentMistakes(userId: string, take = 6) {
-  return db.attempt.findMany({
-    where: { userId, isCorrect: false },
-    orderBy: { createdAt: "desc" },
+  return db.errorEntry.findMany({
+    where: { userId, resolved: false },
+    orderBy: { updatedAt: "desc" },
     take,
-    select: { id: true, createdAt: true, question: { select: { id: true, code: true, text: true, subject: { select: { code: true } } } } },
+    select: { id: true, severity: true, category: true, wrongCount: true, question: { select: { id: true, code: true, text: true, subject: { select: { code: true } } } } },
   });
 }
 
@@ -164,14 +267,14 @@ export function masteryLevel(coverage: number, accuracy: number | null, greenSha
 }
 
 export async function dailyTrend(userId: string, days = 42) {
-  const rows = await db.$queryRaw<{ day: Date; att: bigint; cor: bigint; avg_ms: number; rev: bigint; rev_cor: bigint }[]>`
-    SELECT date_trunc('day', "createdAt" + interval '330 minutes') AS day, count(*) att,
+  const rows = await db.$queryRaw<{ day: string; att: bigint; cor: bigint; avg_ms: number; rev: bigint; rev_cor: bigint }[]>`
+    SELECT to_char(("createdAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) att,
       count(*) FILTER (WHERE "isCorrect") cor, avg("timeMs")::float avg_ms,
       count(*) FILTER (WHERE "attemptNo">1) rev, count(*) FILTER (WHERE "attemptNo">1 AND "isCorrect") rev_cor
     FROM "Attempt" WHERE "userId"=${userId} AND "isCorrect" IS NOT NULL AND "createdAt" > now() - (${days} || ' days')::interval
     GROUP BY 1 ORDER BY 1`;
   return rows.map((r) => ({
-    day: new Date(r.day).toISOString().slice(5, 10), attempts: n(r.att), accuracy: n(r.att) ? Math.round((100 * n(r.cor)) / n(r.att)) : 0,
+    day: r.day.slice(5, 10), attempts: n(r.att), accuracy: n(r.att) ? Math.round((100 * n(r.cor)) / n(r.att)) : 0,
     avgSec: Math.round(r.avg_ms / 100) / 10, retention: n(r.rev) ? Math.round((100 * n(r.rev_cor)) / n(r.rev)) : null,
   }));
 }

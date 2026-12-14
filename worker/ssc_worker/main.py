@@ -178,6 +178,10 @@ def job_extract(ctx: Ctx, storage: Storage) -> dict:
             if engine == "text":
                 text, method = page.get_text(), "text"
                 conf = 1.0
+            elif engine == "hybrid":  # experimental per-page routing, see hybrid.py
+                from . import hybrid
+
+                text, method, conf, status = hybrid.extract_page(page, lang, storage, f"figures/{doc['id']}/{pno:05d}")
             elif engine == "claude":
                 from . import ai
 

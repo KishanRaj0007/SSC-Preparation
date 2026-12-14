@@ -1,0 +1,142 @@
+import Link from "next/link";
+import { Card, PageHeader } from "@/components/ui";
+import { requireUser, settingsOf } from "@/lib/auth";
+
+export const metadata = { title: "Help: all features" };
+
+type F = [string, string, string?]; // feature, how, link
+
+const MODULES: { title: string; href: string; features: F[] }[] = [
+  { title: "Command Centre", href: "/", features: [
+    ["Daily mission with live counters", "Today's work in priority order. Each line shows done/target (e.g. 4/15) and ticks itself off as you work anywhere."],
+    ["Revise now · Patterns · Practice · Mock · Resume", "Quick buttons. Resume reopens your last unfinished practice session or a running mock."],
+    ["Where you're losing marks", "Only real leaks: negative marks, weak patterns, slow chapters, the most common mistake type."],
+    ["Not started / gone cold", "Big chapters you have not begun, and ones untouched for 14+ days."],
+    ["Recent mistakes", "Open Error Notebook entries with Re-attempt, Review and Tag reason buttons."],
+    ["Needed / day", "Unattempted answerable PYQs ÷ (days to exam − 30-day buffer), next to your 7-day average → Ahead / On track / Behind."],
+    ["ASO readiness*", "An estimate from your accuracy, speed, coverage, mocks and consistency. Open it (Profile) to see each part.", "/profile#readiness"],
+    ["Integrity tiles", "Missing solution / Needs review / Unresolved open the matching verification queue. Unresolved and keyless questions are never served."],
+  ]},
+  { title: "Revision", href: "/revision", features: [
+    ["Due today vs overdue", "Shown separately, per subject and severity (red / yellow)."],
+    ["Launcher", "Pick scope (due, today only, overdue only, pull ahead), severity (all, red, red + yellow), subjects and an exact count or all."],
+    ["Smooth backlog", "Spreads overdue reviews over 5–7 days, red first, within your daily cap."],
+    ["Pull ahead", "Brings reviews from the next 14 days forward when you have spare time."],
+    ["Retire / mastered", "From the practice screen: Retire takes a question out of revision for good (undo any time)."],
+    ["Revision bank", "Add to revision bank parks a question on the 60-day loop without testing it now."],
+    ["Daily sweep", "Theory recall → flashcards → due PYQs, one after another.", "/revision/sweep"],
+    ["Speed drill", "Questions you got right but slowly (or by the long method), with a live count."],
+  ]},
+  { title: "Practice Arena", href: "/practice", features: [
+    ["Multi-select filters", "Subjects, chapters, patterns, years (range or several), tier, status, bookmark reason, mistake type. A live match count updates as you change them."],
+    ["Sort and batches", "Sequential, newest, random, slowest, most-missed; batch size with a Next batch button that never repeats a question."],
+    ["Hard cap", "Auto-submits a question when its target time runs out."],
+    ["Silent timer", "Hides the clock; time is still recorded."],
+    ["After a miss", "Test me on 2 similar PYQs (same pattern, else same chapter), Error Notebook panel with fix and trap notes."],
+    ["Flags", "Bookmark with a reason, Solved via long method (keeps it in the speed queue), Retire, Add to revision bank, Make flashcard."],
+    ["Sessions", "Delete one session or clear all; attempts and progress are kept."],
+  ]},
+  { title: "Question Bank & Papers", href: "/questions", features: [
+    ["Filters", "Tier filter, year range and multiple years, all practice filters, five sort orders."],
+    ["Launch from this filter", "Start a practice set (count, batch, hard cap), a timed custom mock, add all to a collection or push them into revision."],
+    ["CGL Papers", "Per shift: status, your practice score per section, hide completed, Untimed practice or Timed simulation (recorded in Mock History).", "/papers"],
+  ]},
+  { title: "Patterns", href: "/patterns", features: [
+    ["Total attempts", "Every answer given on the pattern's questions, re-attempts included."],
+    ["Practise a pattern", "Choose the count and which questions: not attempted yet, all (re-attempt), wrong last time, red, or open mistakes."],
+  ]},
+  { title: "Theory Studio", href: "/theory", features: [
+    ["Formula sheet", "Per subject or chapter: print / Save as PDF, or download Markdown.", "/theory/sheet"],
+    ["Custom kind, Computer, chapter, photo", "Add your own items with your own label, link them to a chapter, attach a photo of your notes (choose or paste)."],
+    ["Recall drill", "Grade yourself; items are rescheduled on the revision ladder.", "/theory/review"],
+  ]},
+  { title: "Flashcards", href: "/flashcards", features: [
+    ["Image occlusion", "Add or paste a picture and drag masks over what to hide."],
+    ["Subject / topic filters", "Tag cards with subject and chapter; filter and search."],
+    ["Rapid-fire test", "Any cards matching your filters, due or not, shuffled, with a count you choose."],
+  ]},
+  { title: "Mock Tests & DEST", href: "/mocks", features: [
+    ["Full Tier-I / Tier-II mocks", "Unlimited, numbered, with no repeats across full mocks while unused questions remain. 2026 sectional lock: Tier-I 15 min per section; Tier-II module times editable in the template."],
+    ["Computer section and DEST", "Computer module (20 Q, +3/−1, qualifying) and a 15-minute typing test after a Tier-II mock.", "/typing"],
+    ["Templates, speed presets, custom mocks", "Edit section counts and timings, build mocks from your mistakes or any filter."],
+    ["Analysis, two-pass re-attempt, compare", "Section analysis, ego traps, negative marks; re-attempt wrong ones without the timer; compare any two mocks.", "/mocks/compare"],
+  ]},
+  { title: "Error Notebook", href: "/errors", features: [
+    ["Automatic capture", "Every wrong answer, guess, or ego trap is captured with a severity (red / yellow)."],
+    ["Proof-based resolution", "An entry resolves after 2 clean answers in a row (3 if red); a later miss reopens it as red."],
+    ["Pattern clusters", "Mistakes grouped by pattern, worst first."],
+    ["Bulk actions", "Drill, mini-mock, push to revision, CSV, print; fix and trap notes; convert to flashcard; post-mock triage; pre-exam sweep."],
+  ]},
+  { title: "Analytics", href: "/analytics", features: [
+    ["Subject table", "Accuracy, time on right vs wrong answers, ego-trap time, net marks per question under Tier-I (+2/−0.5) and Tier-II (+3/−1), and the gap to your target."],
+    ["Red / orange / green topics and chapter table", "Verified, usable, attempted and mastered PYQs per chapter with data-quality flags.", "/analytics?tab=chapters"],
+    ["Speed vs accuracy quadrant", "One dot per chapter."],
+    ["14 days vs previous 14", "And an exportable CSV summary."],
+    ["Mock analytics", "By type and section (Computer included), negative marks lost, DEST pace.", "/analytics?tab=mocks"],
+  ]},
+  { title: "Planner", href: "/planner", features: [
+    ["Auto-tracking tasks", "Tasks count themselves from your activity (e.g. 12/15 Maths PYQs, or 48/200 for a chapter)."],
+    ["Routines + Auto-fill week", "Recurring tasks on chosen weekdays; one click creates the next 7 days."],
+    ["Day types", "Revision-only, mock-only or rest days: change the mission and keep your streak."],
+    ["Planned vs actual, pacing, revision load", "Hours per subject (decimals), run-rate status, 14-day revision forecast against your cap. Delete wrong log entries."],
+  ]},
+  { title: "Notes", href: "/notes", features: [
+    ["Subject + topic required, tags", "Add or remove tags per note, delete a tag everywhere."],
+    ["Images", "Paste a screenshot into the note text or use Insert image."],
+    ["Active recall, booklet", "Recall notes from their titles; print a booklet or download Markdown."],
+    ["Search, merge, move, archive, delete", "Tick notes and apply."],
+    ["Bookmarks by reason, collections", "Practise each bookmark reason; practise, rename or delete collections.", "/notes?tab=bookmarks"],
+  ]},
+  { title: "Settings, backup & profile", href: "/settings", features: [
+    ["Study", "Subject quotas, Tier-I and Tier-II target seconds, new-day hour, streak minutes, silent timer, ladder, target score."],
+    ["Google Drive daily backup", "Connect once, switch on, and the 21:00 task uploads your backup (and the database dump for the owner). The status line shows the last backup.", "/settings?tab=backup"],
+    ["Restore with dry run", "See what would change, pick sections, and protect verified records."],
+    ["Exports", "CSV, Anki (TSV/CSV), printable sheets.", "/settings?tab=export"],
+    ["Profile", "Year heatmap, streaks, readiness breakdown.", "/profile"],
+  ]},
+];
+
+export default async function HelpPage() {
+  const user = await requireUser();
+  const s = settingsOf(user);
+  return (
+    <div className="space-y-5">
+      <PageHeader kicker="Help" title="Every feature, and how to use it" subtitle="Each page also has a “How to use this page” panel at the top." />
+      <Card title="How the revision ladder works">
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>Rungs: <b>{s.intervals.join(" → ")}</b> days (Settings → Study).</li>
+          <li><b>Wrong, skipped or guessed</b> → back to rung 1: due tomorrow. A lucky guess is not counted as known.</li>
+          <li><b>Correct but slow</b> (over 1.5× target), unsure, or with a hint → the <b>same rung</b> again.</li>
+          <li><b>Correct, in time and confident</b> → <b>one rung up</b>.</li>
+          <li>After the top rung it <b>loops every {s.intervals[s.intervals.length - 1]} days</b> for as long as you keep it.</li>
+          <li>Gaps of 7+ days are nudged by up to ±10% onto lighter days so one day doesn&apos;t pile up past your cap.</li>
+          <li><b>Mastered</b> = 3 clean answers in a row, at one of the top two rungs, colour green.</li>
+        </ul>
+      </Card>
+      <Card title="How the Daily Mission is built">
+        <ol className="list-decimal space-y-1 pl-5 text-sm">
+          <li>Due revisions (red first, then oldest), up to your daily cap.</li>
+          <li>Red mistakes in the Error Notebook (when 5+ are open).</li>
+          <li>Speed drill (when 10+ questions were right but slow).</li>
+          <li>Up to 3 weak patterns (under 60% with 5+ attempts): read the approach, then 10 questions.</li>
+          <li>Due flashcards and theory recall.</li>
+          <li>Up to 2 frequent patterns you started but have not mastered.</li>
+          <li>New PYQs per subject from your quotas, starting with the chapter that has the most unattempted questions (untouched chapters first).</li>
+          <li>A timed mock if you have not taken one in 7 days.</li>
+        </ol>
+        <p className="mt-2 text-xs text-muted">Revision-only days drop items 6–8, rest days keep only revisions and recall, mock days put the mock first. Unresolved or keyless questions are never served.</p>
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {MODULES.map((m) => (
+          <Card key={m.title} title={<Link href={m.href} className="hover:text-violet">{m.title} →</Link>}>
+            <ul className="space-y-1.5 text-sm">
+              {m.features.map(([f, how, href]) => (
+                <li key={f}><b>{href ? <Link href={href} className="hover:text-violet">{f}</Link> : f}</b>: <span className="text-muted">{how}</span></li>
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

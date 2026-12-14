@@ -11,26 +11,58 @@ export async function toggleTheme() {
   revalidatePath("/", "layout");
 }
 
-/** Saves revision/targets settings. Intervals must be strictly increasing day counts. */
+/** Saves study settings. Intervals must be strictly increasing day counts. Unknown fields are kept as they are. */
 export async function saveSettings(fd: FormData) {
   const user = await requireUser();
   const { db } = await import("@/lib/db");
+  const { SUBJECTS, settingsOf } = await import("@/lib/auth");
+  const cur = settingsOf(user);
   const num = (k: string, min: number, max: number) => {
     const v = Number(fd.get(k));
-    return Number.isFinite(v) && v >= min && v <= max ? v : undefined;
+    return fd.get(k) !== null && fd.get(k) !== "" && Number.isFinite(v) && v >= min && v <= max ? v : undefined;
   };
+  const per = (prefix: string, min: number, max: number, base: Record<string, number>) =>
+    Object.fromEntries(SUBJECTS.map((k) => [k, num(`${prefix}_${k}`, min, max) ?? base[k]]));
   const intervals = String(fd.get("intervals") ?? "").split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n) && n > 0);
   const okIntervals = intervals.length >= 3 && intervals.every((n, i) => i === 0 || n > intervals[i - 1]);
   const prev = (user.settings ?? {}) as Record<string, unknown>;
+  const hours = num("dailyHours", 0.25, 16);
   const settings = {
     ...prev,
     ...(okIntervals ? { intervals } : {}),
     examDate: String(fd.get("examDate") ?? "") || undefined,
-    dailyNewTarget: num("dailyNewTarget", 0, 500),
-    dailyRevisionCap: num("dailyRevisionCap", 10, 2000),
-    dailyMinutes: num("dailyMinutes", 10, 960),
-    targetSeconds: { MATH: num("t_MATH", 5, 600), REASONING: num("t_REASONING", 5, 600), ENGLISH: num("t_ENGLISH", 5, 600), GA: num("t_GA", 5, 600) },
+    dailyRevisionCap: num("dailyRevisionCap", 10, 2000) ?? cur.dailyRevisionCap,
+    dailyMinutes: hours != null ? Math.round(hours * 60) : cur.dailyMinutes,
+    targetSeconds: per("t1", 5, 600, cur.targetSeconds),
+    targetSecondsT2: per("t2", 5, 600, cur.targetSecondsT2),
+    quotas: per("q", 0, 300, cur.quotas),
+    dayStartHour: num("dayStartHour", 0, 12) ?? cur.dayStartHour,
+    streakMinutes: num("streakMinutes", 1, 240) ?? cur.streakMinutes,
+    silentTimer: fd.get("silentTimer") === "on",
+    targetScore: num("targetScore", 50, 390) ?? cur.targetScore,
+    backup: { ...cur.backup, staleDays: num("staleDays", 1, 60) ?? cur.backup.staleDays, staleAttempts: num("staleAttempts", 10, 5000) ?? cur.backup.staleAttempts },
   };
   await db.user.update({ where: { id: user.id }, data: { settings: JSON.parse(JSON.stringify(settings)), name: String(fd.get("name") ?? "") || user.name } });
   revalidatePath("/", "layout");
+}
+
+/** Backup switches: daily Google Drive backup on/off, include the database dump (owner). */
+export async function saveBackupPrefs(fd: FormData) {
+  const user = await requireUser();
+  const { db } = await import("@/lib/db");
+  const { settingsOf } = await import("@/lib/auth");
+  const cur = settingsOf(user);
+  const prev = (user.settings ?? {}) as Record<string, unknown>;
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...prev, backup: { ...cur.backup, driveEnabled: fd.get("driveEnabled") === "on", driveDump: fd.get("driveDump") === "on" } } } });
+  revalidatePath("/settings");
+}
+
+export async function disconnectDrive() {
+  const user = await requireUser();
+  const { db } = await import("@/lib/db");
+  const { driveDisconnect } = await import("@/lib/drive");
+  await driveDisconnect(user.id);
+  const prev = (user.settings ?? {}) as { backup?: object };
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...prev, backup: { ...(prev.backup ?? {}), driveEnabled: false } } } });
+  revalidatePath("/settings");
 }
