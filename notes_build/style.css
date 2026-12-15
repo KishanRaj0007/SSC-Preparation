@@ -1,0 +1,70 @@
+/* SSC CGL Maths Master Notes: print stylesheet (rendered by Edge/Chromium headless). */
+@page { size: A4; margin: 15mm 13mm 14mm 13mm; }
+:root { --ink: #111827; --muted: #4b5563; --acc: #5b21b6; --acc2: #b91c1c; --soft: #f5f3ff; --line: #d1d5db; }
+html { font-size: 9.6pt; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); line-height: 1.32; margin: 0; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.07em; }
+math[display="block"] { margin: 2pt 0; }
+
+/* cover */
+.cover { height: 262mm; display: flex; flex-direction: column; justify-content: center; text-align: center; break-after: page; }
+.cover .k { letter-spacing: .3em; text-transform: uppercase; color: var(--acc); font-weight: 700; font-size: 11pt; }
+.cover h1.t { break-before: avoid; font-size: 34pt; line-height: 1.1; margin: 10pt 0 6pt; color: var(--ink); border: 0; }
+.cover .s { font-size: 12pt; color: var(--muted); }
+.cover .band { margin: 22pt auto 0; width: 70%; border-top: 3px solid var(--acc); padding-top: 10pt; font-size: 10pt; color: var(--muted); }
+
+/* table of contents */
+.toc { break-after: page; }
+.toc h1 { break-before: auto; font-size: 18pt; margin: 0 0 8pt; border-bottom: 2px solid var(--acc); }
+.toc .part { font-weight: 700; color: var(--acc); margin: 7pt 0 1pt; text-transform: uppercase; font-size: 8.5pt; letter-spacing: .08em; }
+.toc a { display: flex; align-items: baseline; color: var(--ink); text-decoration: none; padding: 1.2pt 0; font-size: 10.2pt; }
+.toc a .dots { flex: 1; border-bottom: 1px dotted #9ca3af; margin: 0 4pt; transform: translateY(-3pt); }
+.toc a .pg { font-variant-numeric: tabular-nums; min-width: 18pt; text-align: right; }
+
+/* chapters */
+h1 { font-size: 17pt; margin: 0 0 3pt; padding-bottom: 3pt; border-bottom: 2.5px solid var(--acc); break-before: page; color: var(--ink); }
+.chapter-meta { color: var(--muted); font-size: 8.6pt; margin: 0 0 6pt; }
+h2 { font-size: 11.6pt; color: var(--acc); margin: 9pt 0 3pt; padding: 2pt 5pt; background: var(--soft); border-left: 4px solid var(--acc); break-after: avoid; }
+h3 { font-size: 10.2pt; margin: 6pt 0 2pt; color: var(--ink); break-after: avoid; }
+p { margin: 2pt 0 3pt; }
+ul, ol { margin: 2pt 0 3pt; padding-left: 15pt; }
+li { margin: 0.6pt 0; }
+li > p { margin: 0; }
+strong { color: #0b0f19; }
+code { font-family: Consolas, monospace; font-size: .92em; }
+
+table { border-collapse: collapse; width: 100%; margin: 3pt 0 5pt; font-size: 9pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { background: #ede9fe; color: #2e1065; text-align: left; font-weight: 700; }
+th, td { border: 0.6pt solid var(--line); padding: 1.8pt 4pt; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #fafafa; }
+
+.box { border: 1px solid #c4b5fd; background: var(--soft); border-left: 4px solid var(--acc); padding: 3pt 6pt; margin: 4pt 0; break-inside: avoid; }
+.trap { border: 1px solid #fecaca; background: #fef2f2; border-left: 4px solid var(--acc2); padding: 3pt 6pt; margin: 4pt 0; break-inside: avoid; }
+.box > p:first-child, .trap > p:first-child { margin-top: 0; }
+.box > *:last-child, .trap > *:last-child { margin-bottom: 0; }
+
+figure { margin: 3pt 0; text-align: center; break-inside: avoid; }
+figure img { max-height: 52mm; max-width: 100%; }
+figure.wide img { max-height: 46mm; }
+figcaption { font-size: 8pt; color: var(--muted); }
+.figrow { display: flex; gap: 6pt; justify-content: center; align-items: flex-end; flex-wrap: wrap; break-inside: avoid; }
+.figrow figure { flex: 0 1 auto; }
+
+/* personal notes pages (2 per chapter) */
+.notes-page { break-before: page; height: 262mm; display: flex; flex-direction: column; }
+.notes-page .lbl { font-size: 8.5pt; color: #9ca3af; letter-spacing: .06em; text-transform: uppercase; padding-bottom: 4pt; border-bottom: 1px solid #e5e7eb; }
+.notes-page .rule { flex: 1; display: flex; flex-direction: column; }
+.notes-page .rule i { flex: 1; border-bottom: 0.6pt solid #d6d9de; }
+
+/* quick revision + glossary */
+.qr table { font-size: 8.4pt; }
+.qr td, .qr th { padding: 1pt 3pt; text-align: center; }
+.cols2 { column-count: 2; column-gap: 12pt; }
+.cols3 { column-count: 3; column-gap: 10pt; }
+.gloss dt { font-weight: 700; break-after: avoid; }
+.gloss dd { margin: 0 0 2.5pt 9pt; }
+.gloss { column-count: 2; column-gap: 14pt; }
+.gloss dl { margin: 0; }
+.gloss .letter { font-weight: 800; color: var(--acc); border-bottom: 1px solid var(--line); margin-top: 4pt; break-after: avoid; }
+.figrow figure img { width: auto !important; height: 44mm; max-height: none; }

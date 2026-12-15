@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, BookOpen, Brain, CalendarDays, Flame, GraduationCap, Layers, LayoutDashboard, Library,
+  BarChart3, BookOpen, Brain, CalendarDays, Flame, Gauge, GraduationCap, Layers, LayoutDashboard, Library,
   Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ const NAV = [
   { group: "Learn", items: [
     { href: "/papers", label: "CGL Papers", icon: ScrollText },
     { href: "/patterns", label: "Patterns", icon: Layers },
+    { href: "/coverage", label: "Pattern Coverage", icon: Gauge },
     { href: "/theory", label: "Theory Studio", icon: BookOpen },
     { href: "/flashcards", label: "Flashcards", icon: Brain, badge: "cards" as const },
   ]},

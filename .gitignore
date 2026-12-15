@@ -55,3 +55,8 @@ __pycache__/
 !.env.example
 # database dumps (personal data)
 /backups/
+
+# Maths notes book: build outputs and local tooling
+exports/
+notes_build/.venv/
+notes_build/_out/

@@ -1,0 +1,2506 @@
+[
+ {
+  "chapter": "Number System",
+  "slug": "number-system",
+  "parent": "ns-divisibility",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "ns-div-missing-digit",
+    "name": "Missing digit for divisibility",
+    "rules": {
+     "any": [
+      "re:\\d[a-z*]\\d|[a-z]\\d{2,}[a-z]|\\d+[a-z]\\d*|digit number .{0,40}divisible|replace \\*|value of [a-z] (?:so|such|for)"
+     ],
+     "all": [
+      "re:divisible"
+     ]
+    },
+    "description": "Find the unknown digit(s) x, y so that a number is divisible by 6, 8, 11, 72, 88 …",
+    "approach": "Split the divisor into co-prime factors (72 = 8 × 9, 88 = 8 × 11) and apply each rule: last 3 digits for 8, digit sum for 9, alternate-sum for 11."
+   },
+   {
+    "slug": "ns-remainder-power",
+    "name": "Remainder of large powers / sums",
+    "rules": {
+     "any": [
+      "re:remainder",
+      "re:divided by"
+     ],
+     "all": [
+      "re:[⁰¹²³⁴⁵⁶⁷⁸⁹]{2,}|\\^\\{?\\d{2,}|\\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]+ ?[+−-]"
+     ]
+    },
+    "description": "Remainder when aⁿ (+ bᵐ) is divided by d.",
+    "approach": "Write a = (kd ± r); (d − 1)ⁿ leaves (−1)ⁿ. Use aⁿ + bⁿ divisible by a + b for odd n."
+   },
+   {
+    "slug": "ns-remainder-chain",
+    "name": "Remainders on successive / changed divisors",
+    "rules": {
+     "any": [
+      "re:remainder"
+     ],
+     "none": [
+      "re:h\\\\.?c\\\\.?f|l\\\\.?c\\\\.?m|same remainder|remainder in each case|in each case|bells?|toll|greatest number|least number|smallest number|largest number"
+     ]
+    },
+    "description": "Number leaves r on dividing by d; find the remainder by a factor of d, or successive division.",
+    "approach": "If d₂ divides d₁, remainder by d₂ = (r mod d₂). Otherwise rebuild N = d₁q + r and test."
+   },
+   {
+    "slug": "ns-unit-digit",
+    "name": "Unit digit & last digits",
+    "rules": {
+     "any": [
+      "re:unit(?:'s|s)? digit|units? place|last (?:two )?digits?|digit in the unit"
+     ]
+    },
+    "description": "Unit digit of products/powers, last two digits.",
+    "approach": "Powers cycle with period 4: use exponent mod 4 (0 → 4th term)."
+   },
+   {
+    "slug": "ns-factors",
+    "name": "Factors, primes & co-primes",
+    "rules": {
+     "any": [
+      "re:factors|divisors|\\bprime|co-?prime|perfect number"
+     ]
+    },
+    "description": "Number/sum of factors, primes in a range, co-prime pairs.",
+    "approach": "N = pᵃqᵇ → number of factors (a+1)(b+1); sum = Π(pᵃ⁺¹−1)/(p−1)."
+   },
+   {
+    "slug": "ns-trailing-zeros",
+    "name": "Trailing zeros / factorials",
+    "rules": {
+     "any": [
+      "re:zeros?|zeroes|factorial|\\d!"
+     ]
+    },
+    "description": "Zeros at the end of n! or a product.",
+    "approach": "Count factors of 5: ⌊n/5⌋ + ⌊n/25⌋ + …"
+   },
+   {
+    "slug": "ns-largest-smallest-n-digit",
+    "name": "Largest/smallest n-digit number with a property",
+    "rules": {
+     "any": [
+      "re:(?:largest|smallest|greatest|least|biggest) (?:\\w+ ){0,2}(?:\\d|two|three|four|five|six|seven)[- ]digit"
+     ]
+    },
+    "description": "Largest 5-digit number divisible by 47, least 6-digit perfect square …",
+    "approach": "Divide the extreme number (99999 / 100000) by the divisor and adjust by the remainder."
+   },
+   {
+    "slug": "ns-divisibility-test",
+    "name": "Divisibility test / which number is divisible",
+    "rules": {
+     "any": [
+      "re:divisible|divisibility|exactly divide|subtracted from|added to .{0,40}divisible"
+     ]
+    },
+    "description": "Which number is divisible by…, what to add/subtract to make it divisible.",
+    "approach": "Apply the rule; to make divisible, subtract the remainder or add (divisor − remainder)."
+   },
+   {
+    "slug": "ns-decimals-rational",
+    "name": "Rational numbers, decimals & recurring decimals",
+    "rules": {
+     "any": [
+      "re:rational|irrational|recurring|terminat|decimal|\\\\overline|bar\\{|p/q|integer|natural number|whole number"
+     ]
+    },
+    "description": "Classifying numbers, converting recurring decimals to fractions.",
+    "approach": "0.ab̅ = (ab − a)/90; pure recurring 0.ā = a/9."
+   },
+   {
+    "slug": "ns-consecutive-sums",
+    "name": "Consecutive numbers, sums of series & digits",
+    "rules": {
+     "any": [
+      "re:consecutive|sum of (?:the )?(?:first|all)|series|\\.\\.\\.|…|sum of (?:its )?digits|two-digit number|digits? (?:are|is) reversed|interchang"
+     ]
+    },
+    "description": "Sum of consecutive/odd/even numbers, AP sums, digit-reversal problems.",
+    "approach": "Sum of first n naturals n(n+1)/2; first n odd n²; two-digit 10a + b reversed differs by 9(a − b)."
+   },
+   {
+    "slug": "ns-squares-roots",
+    "name": "Perfect squares, cubes & roots",
+    "rules": {
+     "any": [
+      "re:perfect (?:square|cube)|square root|cube root|√|∛"
+     ]
+    },
+    "description": "Making a number a perfect square, roots of numbers.",
+    "approach": "Prime-factorise; pair up exponents (square) or triple them (cube)."
+   },
+   {
+    "slug": "ns-word-other",
+    "name": "Number word problems & misc",
+    "rules": {
+     "any": [
+      "re:^"
+     ],
+     "none": [
+      "re:h\\\\.?c\\\\.?f|l\\\\.?c\\\\.?m|same remainder|remainder in each case|in each case|bells?|toll|greatest number|least number|smallest number|largest number"
+     ]
+    },
+    "description": "Word problems on numbers (and arithmetic items filed under Number System).",
+    "approach": "Let the number be x and translate each statement."
+   }
+  ]
+ },
+ {
+  "chapter": "HCF & LCM",
+  "slug": "hcf-lcm",
+  "parent": "hcf-lcm",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "hcf-product-rule",
+    "name": "HCF × LCM = product",
+    "rules": {
+     "any": [
+      "re:product"
+     ],
+     "all": [
+      "re:h\\.?c\\.?f|l\\.?c\\.?m"
+     ]
+    },
+    "description": "Find a number/LCM/HCF given the other three quantities.",
+    "approach": "For two numbers only: HCF × LCM = a × b."
+   },
+   {
+    "slug": "hcf-remainder",
+    "name": "Remainder-based HCF/LCM",
+    "rules": {
+     "any": [
+      "re:remainder|leaves"
+     ],
+     "chapters": [
+      "number-system"
+     ]
+    },
+    "description": "Greatest number leaving the same remainder / least number leaving given remainders.",
+    "approach": "Same remainder → HCF of differences. Remainder r each time → LCM + r. Constant gap (d − r) → LCM − gap."
+   },
+   {
+    "slug": "hcf-bells-lights",
+    "name": "Bells, lights & running track (LCM in time)",
+    "rules": {
+     "any": [
+      "re:bell|toll|light|signal|round|track|together again|meet again|beep"
+     ],
+     "chapters": [
+      "number-system"
+     ]
+    },
+    "description": "Events repeating at intervals coinciding again.",
+    "approach": "Take the LCM of the intervals; count coincidences in a window by integer division."
+   },
+   {
+    "slug": "hcf-fractions",
+    "name": "HCF/LCM of fractions & decimals",
+    "rules": {
+     "any": [
+      "re:\\(\\d+\\)/\\(\\d+\\)|frac\\d|\\d/\\d|\\d\\.\\d"
+     ]
+    },
+    "description": "HCF/LCM of fractions or decimals.",
+    "approach": "HCF = HCF(numerators)/LCM(denominators); LCM = LCM(numerators)/HCF(denominators)."
+   },
+   {
+    "slug": "hcf-ratio-numbers",
+    "name": "Numbers in a ratio with given HCF/LCM",
+    "rules": {
+     "any": [
+      "re:ratio|:\\s*\\d"
+     ]
+    },
+    "description": "Two numbers in ratio a:b with known HCF or LCM.",
+    "approach": "Numbers are ah and bh (a, b co-prime); LCM = abh."
+   },
+   {
+    "slug": "hcf-tiles-groups",
+    "name": "Largest tile / equal groups (HCF in measurement)",
+    "rules": {
+     "any": [
+      "re:tile|square|rows|group|piece|cut|pack|container|maximum|largest|greatest"
+     ]
+    },
+    "description": "Largest square tile, maximum students per row, longest tape.",
+    "approach": "HCF of the lengths/counts; number of pieces = total ÷ HCF."
+   },
+   {
+    "slug": "hcf-direct",
+    "name": "Direct HCF/LCM & counting pairs",
+    "rules": {
+     "any": [
+      "re:^"
+     ],
+     "chapters": [
+      "number-system"
+     ]
+    },
+    "description": "Compute HCF/LCM or count co-prime pairs.",
+    "approach": "Prime-factorise: HCF takes lowest powers, LCM highest."
+   }
+  ]
+ },
+ {
+  "chapter": "Simplification",
+  "slug": "simplification",
+  "parent": null,
+  "parentNew": [
+   "simp-core",
+   "Simplification & BODMAS",
+   "Evaluate arithmetic expressions with BODMAS, fractions, decimals and identities.",
+   "Follow BODMAS; spot identities before calculating."
+  ],
+  "patterns": [
+   {
+    "slug": "simp-symbol-swap",
+    "name": "Interchanged symbols then evaluate",
+    "rules": {
+     "any": [
+      "re:means|interchang|replaced by"
+     ]
+    },
+    "description": "Operators are swapped before evaluating.",
+    "approach": "Rewrite the expression with the swapped symbols first, then apply BODMAS."
+   },
+   {
+    "slug": "simp-identity-decimals",
+    "name": "Identity in disguise (a³ + b³, a² − b² …)",
+    "rules": {
+     "any": [
+      "re:[³]\\s*[+−-]\\s*[\\d.]+\\s*[³]|times [\\d.]+ times [\\d.]+\\s*[+−-]|[²]\\s*[−-]\\s*[\\d.]+\\s*[²]|[\\d.]+\\s*[²]\\s*\\+\\s*2\\s*(?:×|times)"
+     ]
+    },
+    "description": "Decimals or large numbers arranged as a³+b³ / a²−ab+b² etc.",
+    "approach": "Spot the identity: (a³+b³)/(a²−ab+b²) = a + b; (a²−b²)/(a−b) = a + b."
+   },
+   {
+    "slug": "simp-bodmas-of",
+    "name": "BODMAS with 'of' and brackets",
+    "rules": {
+     "any": [
+      "re:[\\d)\\]]\\s*of\\s*[\\d(\\[]|[\\d)]\\s*of\\s*\\(|\\dof\\d|\\)of\\("
+     ],
+     "none": [
+      "re:%|percent"
+     ]
+    },
+    "description": "Long expressions mixing ÷, ×, 'of' and nested brackets.",
+    "approach": "Order: brackets → 'of' → ÷ → × → + −; 'of' binds tighter than ÷."
+   },
+   {
+    "slug": "simp-percent-of",
+    "name": "Percent-of-number evaluation",
+    "rules": {
+     "any": [
+      "re:%|percent"
+     ]
+    },
+    "description": "Evaluate expressions containing x% of y.",
+    "approach": "Convert % to fractions (12.5% = 1/8, 37.5% = 3/8) before multiplying."
+   },
+   {
+    "slug": "simp-continued-fraction",
+    "name": "Continued & compound fractions",
+    "rules": {
+     "any": [
+      "re:continued|1\\s*\\+\\s*\\(1\\)/\\(|frac1\\{?1\\s*\\+|\\)/\\(\\d\\s*\\+\\s*\\(?\\d\\)?/"
+     ]
+    },
+    "description": "Nested fractions 1 + 1/(1 + 1/…).",
+    "approach": "Work from the bottom up, inverting carefully."
+   },
+   {
+    "slug": "simp-surd-rationalise",
+    "name": "Surds inside simplification",
+    "rules": {
+     "any": [
+      "re:√|sqrt|∛"
+     ]
+    },
+    "description": "Simplify expressions with square roots.",
+    "approach": "Rationalise: multiply by the conjugate; √(a ± 2√b) = √x ± √y with x + y = a, xy = b."
+   },
+   {
+    "slug": "simp-fraction-word",
+    "name": "Fraction word problems",
+    "rules": {
+     "any": [
+      "re:fraction|reciprocal|numerator|denominator|part of|th of"
+     ]
+    },
+    "description": "Fractions of a quantity, reciprocal typed by mistake, etc.",
+    "approach": "Let the fraction be x/y and translate each statement."
+   },
+   {
+    "slug": "simp-decimal-arith",
+    "name": "Decimal & mixed-number arithmetic",
+    "rules": {
+     "any": [
+      "re:\\d\\.\\d|\\d\\(\\d+\\)/\\(\\d+\\)|\\d frac"
+     ]
+    },
+    "description": "Plain decimal / mixed-number computation.",
+    "approach": "Convert mixed numbers to improper fractions; align decimals."
+   },
+   {
+    "slug": "simp-direct",
+    "name": "Direct BODMAS evaluation",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Short integer expressions.",
+    "approach": "Apply BODMAS strictly left to right within each level."
+   }
+  ]
+ },
+ {
+  "chapter": "Surds & Indices",
+  "slug": "surds-indices",
+  "parent": null,
+  "parentNew": [
+   "surds-core",
+   "Surds & indices",
+   "Simplifying radicals and powers, comparing surds.",
+   "Convert roots to fractional powers and use the laws of indices."
+  ],
+  "patterns": [
+   {
+    "slug": "surd-compare-order",
+    "name": "Comparing / ordering surds & fractions",
+    "rules": {
+     "any": [
+      "re:ascending|descending|largest|smallest|greatest|least|order|compare|correct relation|which (?:of the following )?is (?:true|correct)"
+     ]
+    },
+    "description": "Arrange surds, roots or fractions in order.",
+    "approach": "Raise all to a common power (LCM of root indices); for fractions cross-multiply or use decimals."
+   },
+   {
+    "slug": "surd-nested",
+    "name": "Nested & continued radicals",
+    "rules": {
+     "any": [
+      "re:√\\(\\d+\\s*\\+\\s*√|√\\(\\d+\\s*\\+\\s*\\d*√|sqrt\\{?\\d+\\s*\\+\\s*sqrt"
+     ]
+    },
+    "description": "√(a + √(b + …)) or √(a + 2√b).",
+    "approach": "Evaluate from the innermost radical; √(a + 2√b) = √x + √y with x + y = a, xy = b."
+   },
+   {
+    "slug": "surd-rationalise",
+    "name": "Rationalising & conjugates",
+    "rules": {
+     "any": [
+      "re:\\)/\\([^)]*√|rational|conjugate|frac√|\\(√\\d+\\s*[+−-]\\s*√\\d+\\)"
+     ]
+    },
+    "description": "Rationalise denominators or simplify ratios of surds.",
+    "approach": "Multiply by the conjugate; (√a + √b)(√a − √b) = a − b."
+   },
+   {
+    "slug": "surd-indices-laws",
+    "name": "Laws of indices & exponential equations",
+    "rules": {
+     "any": [
+      "re:[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]|\\^|power|exponent|index|indices"
+     ]
+    },
+    "description": "Simplify xᵃ·xᵇ, solve 2ˣ = 32 type equations.",
+    "approach": "aᵐ·aⁿ = aᵐ⁺ⁿ; (aᵐ)ⁿ = aᵐⁿ; equate exponents after writing both sides with the same base."
+   },
+   {
+    "slug": "surd-like-terms",
+    "name": "Adding/simplifying like surds",
+    "rules": {
+     "any": [
+      "re:√|sqrt|∛|root"
+     ]
+    },
+    "description": "Simplify √98 − √32 + √50 etc.",
+    "approach": "Pull out square factors: √98 = 7√2; then combine like surds."
+   },
+   {
+    "slug": "surd-other",
+    "name": "Other surds & indices",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Remaining surds/indices questions.",
+    "approach": "Rewrite everything as powers of primes."
+   }
+  ]
+ },
+ {
+  "chapter": "Percentage",
+  "slug": "percentage",
+  "parent": "pct-successive",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "pct-sub-price-consumption",
+    "name": "Price–consumption / expenditure",
+    "rules": {
+     "any": [
+      "re:consum|price of (?:sugar|rice|petrol|wheat|tea|oil|milk|an article|a commodity).{0,120}expenditure"
+     ]
+    },
+    "description": "Price changes; consumption adjusts to keep expenditure fixed.",
+    "approach": "If price rises r%, consumption falls r/(100 + r) × 100%.",
+    "parent": "pct-price-consumption"
+   },
+   {
+    "slug": "pct-sub-population",
+    "name": "Population, depreciation & growth",
+    "rules": {
+     "any": [
+      "re:population|depreciat|machine|value of (?:a|the) (?:car|scooter|bike|house)|every year|per annum|annual"
+     ],
+     "none": [
+      "re:interest"
+     ]
+    },
+    "description": "Compound growth or decay over years.",
+    "approach": "Pₙ = P(1 ± r/100)ⁿ; different yearly rates → multiply the factors.",
+    "parent": "pct-population"
+   },
+   {
+    "slug": "pct-sub-elections",
+    "name": "Elections & votes",
+    "rules": {
+     "any": [
+      "re:vote|election|candidate|polled"
+     ]
+    },
+    "description": "Votes polled, invalid votes, winning margin.",
+    "approach": "Treat valid votes as 100%; margin = difference of percentages × valid votes.",
+    "parent": "pct-elections-marks"
+   },
+   {
+    "slug": "pct-sub-exams",
+    "name": "Marks, pass percentage & students",
+    "rules": {
+     "any": [
+      "re:marks|pass|fail|exam|student|scored"
+     ]
+    },
+    "description": "Pass marks, failed by x marks, % passed in subjects.",
+    "approach": "Max marks = (difference in marks) / (difference in %) × 100. For two subjects use a Venn split.",
+    "parent": "pct-elections-marks"
+   },
+   {
+    "slug": "pct-sub-income-salary",
+    "name": "Income, salary, savings & expenditure",
+    "rules": {
+     "any": [
+      "re:income|salary|sav(?:e|ing)|spend|spent|expense|wage"
+     ]
+    },
+    "description": "Salary spent on heads, savings change, raises and cuts.",
+    "approach": "Take income as 100; track spending and saving in units."
+   },
+   {
+    "slug": "pct-sub-successive",
+    "name": "Successive / net percentage change",
+    "rules": {
+     "any": [
+      "re:successive|first increased|then decreased|increased by .{0,40}(?:decreased|reduced)|reduced by .{0,40}increased|net (?:change|effect)|overall"
+     ]
+    },
+    "description": "Two or more % changes applied one after another.",
+    "approach": "Net = a + b + ab/100 (signs included)."
+   },
+   {
+    "slug": "pct-sub-area-dimensions",
+    "name": "% change in area / volume from dimensions",
+    "rules": {
+     "any": [
+      "re:length|breadth|side|radius|area|volume|dimension"
+     ]
+    },
+    "description": "Length +x%, breadth −y% → % change in area.",
+    "approach": "Area is a product → use the successive-change formula; for squares/circles a = b."
+   },
+   {
+    "slug": "pct-sub-more-less",
+    "name": "x% more / less than (comparison)",
+    "rules": {
+     "any": [
+      "re:more than|less than|exceeds|% of|what percent|by what percent|percentage of"
+     ]
+    },
+    "description": "A is x% more than B → B is how much % less than A.",
+    "approach": "B is x/(100 + x) × 100% less than A."
+   },
+   {
+    "slug": "pct-sub-mixture-solution",
+    "name": "Concentration & mixtures in %",
+    "rules": {
+     "any": [
+      "re:solution|alcohol|water|milk|acid|salt|sugar|concentration|mixture"
+     ]
+    },
+    "description": "Percent of a component after adding/removing.",
+    "approach": "Keep the unchanged component fixed and recompute its %."
+   },
+   {
+    "slug": "pct-sub-other",
+    "name": "Fraction ↔ percent & other",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Direct percentage computations.",
+    "approach": "Memorise fraction equivalents (1/8 = 12.5%, 1/6 = 16.67%)."
+   }
+  ]
+ },
+ {
+  "chapter": "Profit, Loss & Discount",
+  "slug": "profit-loss-discount",
+  "parent": "pl-basic",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "pl-sub-dishonest",
+    "name": "Dishonest dealer / false weights",
+    "rules": {
+     "any": [
+      "re:false|dishonest|instead of|uses a weight|\\d+ ?(?:g|gm|grams?) (?:for|in place)|faulty|cheat"
+     ]
+    },
+    "description": "Gain from false weights, possibly with discount/markup.",
+    "approach": "Gain% = (true − false)/false × 100; combine with declared % by successive change.",
+    "parent": "pl-dishonest"
+   },
+   {
+    "slug": "pl-sub-successive-discount",
+    "name": "Successive discounts & equivalent single discount",
+    "rules": {
+     "any": [
+      "re:successive|two discounts|single discount|followed by|discounts? of \\d+%? and|series of discounts"
+     ]
+    },
+    "description": "Two or three discounts in a row.",
+    "approach": "Single equivalent = a + b − ab/100.",
+    "parent": "pl-discount-marked"
+   },
+   {
+    "slug": "pl-sub-mp-discount-profit",
+    "name": "Marked price, discount & profit together",
+    "rules": {
+     "any": [
+      "re:mark(?:ed|s|ing)|list price|printed|tag|label"
+     ]
+    },
+    "description": "MP above CP, discount allowed, profit/loss earned.",
+    "approach": "MP/CP = (100 + P%)/(100 − D%).",
+    "parent": "pl-discount-marked"
+   },
+   {
+    "slug": "pl-sub-free-offers",
+    "name": "Buy x get y free & offers",
+    "rules": {
+     "any": [
+      "re:free|offer|scheme|buy \\d+ get"
+     ]
+    },
+    "description": "Free articles as an effective discount.",
+    "approach": "Discount% = free/(bought + free) × 100.",
+    "parent": "pl-discount-marked"
+   },
+   {
+    "slug": "pl-sub-discount-only",
+    "name": "Discount only (SP from MP)",
+    "rules": {
+     "any": [
+      "re:discount"
+     ]
+    },
+    "description": "Discount on MP; find SP or rate.",
+    "approach": "SP = MP × (100 − D%)/100.",
+    "parent": "pl-discount-marked"
+   },
+   {
+    "slug": "pl-sub-two-articles",
+    "name": "Two articles: same SP, one profit one loss",
+    "rules": {
+     "any": [
+      "re:two (?:articles|items|chairs|tables|cows|horses|watches|bicycles|phones|things|goods)|each at|one at a (?:profit|gain)|on (?:one|the first)|the other"
+     ]
+    },
+    "description": "Two items sold at the same price, x% gain on one and x% loss on the other.",
+    "approach": "Same SP, ±x% → overall loss of x²/100 %."
+   },
+   {
+    "slug": "pl-sub-cp-sp-count",
+    "name": "CP of x articles = SP of y articles",
+    "rules": {
+     "any": [
+      "re:cost price of \\d+|selling price of \\d+|cp of \\d+|sp of \\d+|\\d+ (?:articles|items|pens|toys|oranges|apples|bananas|eggs|mangoes|pencils) (?:for|at)"
+     ]
+    },
+    "description": "CP of 20 = SP of 16 etc.; buy n for ₹a, sell m for ₹b.",
+    "approach": "Profit% = (x − y)/y × 100; for rates, equalise the quantity by LCM."
+   },
+   {
+    "slug": "pl-sub-sp-change",
+    "name": "Profit changes if SP/CP changes",
+    "rules": {
+     "any": [
+      "re:had (?:sold|bought)|would have|if (?:he|she|it|the) (?:had|sells?|sold)|instead|more|less|earlier|reduced|increased"
+     ]
+    },
+    "description": "Selling for ₹x more changes gain from a% to b%.",
+    "approach": "Difference in SP = (difference in %) of CP."
+   },
+   {
+    "slug": "pl-sub-basic",
+    "name": "CP/SP/profit% basic",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Direct profit/loss computations.",
+    "approach": "Profit% is on CP; SP = CP(100 ± P%)/100."
+   }
+  ]
+ },
+ {
+  "chapter": "Simple Interest",
+  "slug": "simple-interest",
+  "parent": "si-basic",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "si-sub-multiple",
+    "name": "Sum becomes n times",
+    "rules": {
+     "any": [
+      "re:double|triple|thrice|twice|times (?:itself|the sum|of itself)|fold"
+     ]
+    },
+    "description": "A sum doubles/triples in T years at SI.",
+    "approach": "R × T = (n − 1) × 100."
+   },
+   {
+    "slug": "si-sub-installment",
+    "name": "Installments under SI",
+    "rules": {
+     "any": [
+      "re:instal|instalment|installment|equal annual"
+     ]
+    },
+    "description": "Equal annual installments to repay a debt at SI.",
+    "approach": "Debt = x·n + x·R·[0 + 1 + … + (n−1)]/100."
+   },
+   {
+    "slug": "si-sub-split-parts",
+    "name": "Sum lent in parts at different rates",
+    "rules": {
+     "any": [
+      "re:part|divided|two (?:parts|sums)|lent out .{0,40} and|some at|rest at|remaining|invested .{0,40} and"
+     ]
+    },
+    "description": "Total split across rates/times; total interest given.",
+    "approach": "Use alligation on the rates, or equate the interests."
+   },
+   {
+    "slug": "si-sub-rate-time-change",
+    "name": "Rate or time changed",
+    "rules": {
+     "any": [
+      "re:had been|instead|more|less|increased|decreased|higher|lower|changed|would"
+     ]
+    },
+    "description": "Interest changes because rate/time changes.",
+    "approach": "Extra interest = P × (ΔR × T)/100."
+   },
+   {
+    "slug": "si-sub-amount-two-times",
+    "name": "Amounts at two different times",
+    "rules": {
+     "any": [
+      "re:amounts? to .{0,80}amounts? to|in \\d+ years? and .{0,30}in \\d+ years?|after \\d+ years? and"
+     ]
+    },
+    "description": "Amount after T₁ and T₂ years given; find P and R.",
+    "approach": "SI per year = (A₂ − A₁)/(T₂ − T₁); P = A₁ − T₁ × SI per year."
+   },
+   {
+    "slug": "si-sub-basic",
+    "name": "Direct SI / amount",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Find SI, P, R or T directly.",
+    "approach": "SI = PRT/100."
+   }
+  ]
+ },
+ {
+  "chapter": "Compound Interest",
+  "slug": "compound-interest",
+  "parent": "ci-basic",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "ci-sub-ci-si-diff",
+    "name": "CI − SI difference",
+    "rules": {
+     "any": [
+      "re:difference between|ci and si|si and ci|compound interest and (?:the )?simple|simple interest and (?:the )?compound|c\\.?i\\.? (?:−|-) s\\.?i"
+     ]
+    },
+    "description": "Difference of CI and SI for 2 or 3 years.",
+    "approach": "2 years: P(R/100)²; 3 years: P(R/100)²(3 + R/100).",
+    "parent": "ci-diff"
+   },
+   {
+    "slug": "ci-sub-half-quarterly",
+    "name": "Half-yearly / quarterly compounding",
+    "rules": {
+     "any": [
+      "re:half[- ]?year|six months|quarter|semi-?annual|every \\d+ months|compounded (?:half|quarter|monthly)"
+     ]
+    },
+    "description": "Compounding more than once a year.",
+    "approach": "Half-yearly: rate/2, time × 2; quarterly: rate/4, time × 4."
+   },
+   {
+    "slug": "ci-sub-installment",
+    "name": "Installments under CI",
+    "rules": {
+     "any": [
+      "re:instal|instalment|installment|equal annual|equal yearly"
+     ]
+    },
+    "description": "Equal annual installments repaying a CI loan.",
+    "approach": "P = x/(1 + r) + x/(1 + r)² + …"
+   },
+   {
+    "slug": "ci-sub-multiple",
+    "name": "Sum becomes n times under CI",
+    "rules": {
+     "any": [
+      "re:double|triple|thrice|twice|\\d+ times|fold|becomes? \\d+ times"
+     ]
+    },
+    "description": "Sum doubles in n years → time to become 8×.",
+    "approach": "If it doubles in n years it becomes 2ᵏ times in kn years."
+   },
+   {
+    "slug": "ci-sub-two-amounts",
+    "name": "Amounts after successive years → rate",
+    "rules": {
+     "any": [
+      "re:amounts? to .{0,80}(?:and|in) .{0,40}amounts? to|in \\d+ years? and .{0,30}in \\d+ years?|(?:2|two) years? and .{0,20}(?:3|three) years?"
+     ]
+    },
+    "description": "A after n and n+1 years → rate and principal.",
+    "approach": "Rate = (A₂ − A₁)/A₁ × 100 for consecutive years."
+   },
+   {
+    "slug": "ci-sub-different-rates",
+    "name": "Different rates in different years",
+    "rules": {
+     "any": [
+      "re:first year|second year|third year|for the next|rates? (?:of|are) \\d+%,? \\d+%"
+     ]
+    },
+    "description": "Rate changes year to year.",
+    "approach": "Amount = P × Π(1 + rᵢ/100)."
+   },
+   {
+    "slug": "ci-sub-ci-basic",
+    "name": "Direct CI / amount",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Annual compounding computations.",
+    "approach": "A = P(1 + r/100)ⁿ; use effective rates (10% for 2 yrs = 21%)."
+   }
+  ]
+ },
+ {
+  "chapter": "Ratio & Proportion",
+  "slug": "ratio-proportion",
+  "parent": "ratio-basic",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "ratio-sub-coins",
+    "name": "Coins / notes in a ratio",
+    "rules": {
+     "any": [
+      "re:coin|note|paise|rupee coins|denomination|₹\\s?\\d+ notes?"
+     ]
+    },
+    "description": "Number vs value of coins/notes in a ratio.",
+    "approach": "Value ratio = number ratio × face value."
+   },
+   {
+    "slug": "ratio-sub-income-expenditure",
+    "name": "Income & expenditure ratios",
+    "rules": {
+     "any": [
+      "re:income|expenditure|saving|salar"
+     ]
+    },
+    "description": "Incomes in a:b, expenditures in c:d, savings given.",
+    "approach": "Write incomes ak, bk; expenditures cm, dm; solve with the savings."
+   },
+   {
+    "slug": "ratio-sub-proportion",
+    "name": "Mean / third / fourth proportional",
+    "rules": {
+     "any": [
+      "re:proportional|in proportion|continued proportion|mean proportion"
+     ]
+    },
+    "description": "Third, fourth or mean proportional.",
+    "approach": "Mean of a, b = √(ab); third of a, b = b²/a; fourth of a, b, c = bc/a."
+   },
+   {
+    "slug": "ratio-sub-add-subtract",
+    "name": "Adding/subtracting to change a ratio",
+    "rules": {
+     "any": [
+      "re:added|subtracted|be added|be subtracted|increased by|decreased by|more|is (?:added|removed)|join|left"
+     ]
+    },
+    "description": "What must be added to each term to make the ratio c:d?",
+    "approach": "(a + x)/(b + x) = c/d → solve for x; or use the constant difference."
+   },
+   {
+    "slug": "ratio-sub-compound-ratio",
+    "name": "Combining / chaining ratios (a:b, b:c)",
+    "rules": {
+     "any": [
+      "re:a\\s*:\\s*b\\s*=.{0,30}b\\s*:\\s*c|a : b : c|compound ratio|duplicate|triplicate|sub-?duplicate"
+     ]
+    },
+    "description": "Chain a:b and b:c into a:b:c; compound/duplicate ratios.",
+    "approach": "Make the common term equal by LCM."
+   },
+   {
+    "slug": "ratio-sub-divide-amount",
+    "name": "Dividing an amount in a ratio",
+    "rules": {
+     "any": [
+      "re:divided|distribute|share|among|between"
+     ]
+    },
+    "description": "Split a sum among people in a given ratio.",
+    "approach": "One part = total ÷ sum of ratio terms."
+   },
+   {
+    "slug": "ratio-sub-variation",
+    "name": "Direct / inverse variation",
+    "rules": {
+     "any": [
+      "re:varies|proportional to|inversely|directly"
+     ]
+    },
+    "description": "x varies directly/inversely as y.",
+    "approach": "Direct: x = ky; inverse: xy = k."
+   },
+   {
+    "slug": "ratio-sub-other",
+    "name": "Ratio algebra & other",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Algebraic ratio manipulation.",
+    "approach": "Componendo–dividendo: a/b = c/d ⇒ (a+b)/(a−b) = (c+d)/(c−d)."
+   }
+  ]
+ },
+ {
+  "chapter": "Partnership",
+  "slug": "partnership",
+  "parent": "partnership",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "pship-sub-time-capital",
+    "name": "Capital × time with changes mid-year",
+    "rules": {
+     "any": [
+      "re:after \\d+ months|withdr|left|joined|months"
+     ]
+    },
+    "description": "Partners join/withdraw; profit ∝ capital × months.",
+    "approach": "Sum capital × months per partner."
+   },
+   {
+    "slug": "pship-sub-basic",
+    "name": "Profit sharing basic",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Profit split in the ratio of investments.",
+    "approach": "Share ∝ investment when time is equal."
+   }
+  ]
+ },
+ {
+  "chapter": "Mixture & Alligation",
+  "slug": "mixture-alligation",
+  "parent": "alligation",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "mix-sub-replacement",
+    "name": "Repeated replacement",
+    "rules": {
+     "any": [
+      "re:replaced|drawn|taken out|removed|withdrawn"
+     ]
+    },
+    "description": "x litres removed and replaced repeatedly.",
+    "approach": "Remaining pure = initial × (1 − x/V)ⁿ."
+   },
+   {
+    "slug": "mix-sub-two-vessels",
+    "name": "Mixing two/three vessels in ratios",
+    "rules": {
+     "any": [
+      "re:vessel|container|jar|can|two mixtures|bottles"
+     ]
+    },
+    "description": "Mix vessels with different ratios; find resulting ratio.",
+    "approach": "Convert each component to a fraction of its vessel and add."
+   },
+   {
+    "slug": "mix-sub-add-to-ratio",
+    "name": "Add water/milk to change ratio",
+    "rules": {
+     "any": [
+      "re:water|milk|added|add"
+     ]
+    },
+    "description": "How much water to add to change a ratio.",
+    "approach": "Keep the unchanged component constant and scale."
+   },
+   {
+    "slug": "mix-sub-price-alligation",
+    "name": "Alligation of prices (₹/kg)",
+    "rules": {
+     "any": [
+      "re:₹|rs|price|per kg|cost|sold"
+     ]
+    },
+    "description": "Mix two qualities at different prices.",
+    "approach": "Alligation: (d − m) : (m − c)."
+   },
+   {
+    "slug": "mix-sub-mean-alligation",
+    "name": "Alligation of averages / percentages",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Mean values of two groups.",
+    "approach": "Same alligation cross on the averages."
+   }
+  ]
+ },
+ {
+  "chapter": "Average",
+  "slug": "average",
+  "parent": "average",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "avg-sub-wrong-value",
+    "name": "Wrong value corrected",
+    "rules": {
+     "any": [
+      "re:wrongly|mistake|by mistake|incorrect|misread|instead of"
+     ]
+    },
+    "description": "A value recorded wrongly changes the average.",
+    "approach": "New avg = old ± (correct − wrong)/n."
+   },
+   {
+    "slug": "avg-sub-replacement",
+    "name": "Replacement / new member",
+    "rules": {
+     "any": [
+      "re:replaced|new (?:man|person|player|student|member)|joins|joined|left|leaves|included|excluded|added|removed"
+     ]
+    },
+    "description": "A person joins/leaves/replaces someone and the average changes.",
+    "approach": "New value = old value ± n × change in average."
+   },
+   {
+    "slug": "avg-sub-consecutive",
+    "name": "Average of consecutive numbers / series",
+    "rules": {
+     "any": [
+      "re:consecutive|first \\d+|natural numbers|odd numbers|even numbers|multiples"
+     ]
+    },
+    "description": "Average of consecutive / first n numbers.",
+    "approach": "Average of an AP = (first + last)/2."
+   },
+   {
+    "slug": "avg-sub-batting-runs",
+    "name": "Batting & bowling averages",
+    "rules": {
+     "any": [
+      "re:runs?|innings|wicket|cricket|batsman|bowler"
+     ]
+    },
+    "description": "Runs needed in the next innings to raise the average.",
+    "approach": "Required = new avg × (n + 1) − old total."
+   },
+   {
+    "slug": "avg-sub-groups",
+    "name": "Combined average of groups",
+    "rules": {
+     "any": [
+      "re:group|section|class|boys|girls|men|women|teachers|combined|whole|overall"
+     ]
+    },
+    "description": "Weighted average of groups.",
+    "approach": "Combined = Σ(nᵢ·aᵢ)/Σnᵢ, or alligation."
+   },
+   {
+    "slug": "avg-sub-middle-overlap",
+    "name": "First/last n and the middle value",
+    "rules": {
+     "any": [
+      "re:first \\w+|last \\w+|middle|\\d+th|common"
+     ]
+    },
+    "description": "Average of first k and last k of n numbers; find the overlap value.",
+    "approach": "Overlap = (sum of parts) − (total sum)."
+   },
+   {
+    "slug": "avg-sub-age-weight",
+    "name": "Average age / weight / temperature",
+    "rules": {
+     "any": [
+      "re:age|weight|temperature|kg|days?"
+     ]
+    },
+    "description": "Average of ages, weights or daily temperatures.",
+    "approach": "Work with totals; ages shift by the elapsed years per person."
+   },
+   {
+    "slug": "avg-sub-basic",
+    "name": "Direct average",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Plain average computation.",
+    "approach": "Average = total/count; use deviations from an assumed mean."
+   }
+  ]
+ },
+ {
+  "chapter": "Problems on Ages",
+  "slug": "problems-on-ages",
+  "parent": "ages",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "age-sub-ratio-time",
+    "name": "Ratio of ages now and after/before",
+    "rules": {
+     "any": [
+      "re:ratio|:\\s*\\d"
+     ]
+    },
+    "description": "Present ratio and ratio after/before t years.",
+    "approach": "Age difference is constant; equate ratio units."
+   },
+   {
+    "slug": "age-sub-sum-average",
+    "name": "Sum / average of family ages",
+    "rules": {
+     "any": [
+      "re:sum|total|average|family"
+     ]
+    },
+    "description": "Total or average of several ages.",
+    "approach": "Each person ages by t years: total rises by n·t."
+   },
+   {
+    "slug": "age-sub-times",
+    "name": "Times as old (n times)",
+    "rules": {
+     "any": [
+      "re:times|twice|thrice|double|half"
+     ]
+    },
+    "description": "A is n times as old as B.",
+    "approach": "Translate to linear equations in one variable."
+   },
+   {
+    "slug": "age-sub-other",
+    "name": "Other age problems",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Remaining age statements.",
+    "approach": "Choose the present age of the youngest as x."
+   }
+  ]
+ },
+ {
+  "chapter": "Time & Work",
+  "slug": "time-work",
+  "parent": "tw-efficiency",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "tw-sub-wages",
+    "name": "Wages shared by work done",
+    "rules": {
+     "any": [
+      "re:wage|paid|payment|₹|rs\\.?|earn|amount"
+     ]
+    },
+    "description": "Split payment in the ratio of work done.",
+    "approach": "Share ∝ efficiency × days worked."
+   },
+   {
+    "slug": "tw-sub-mdh",
+    "name": "Men–days–hours (chain rule)",
+    "rules": {
+     "any": [
+      "re:men|women|boys|workers|labou?r|persons|hours? (?:a|per) day|children"
+     ]
+    },
+    "description": "Groups of workers with hours/day.",
+    "approach": "M₁D₁H₁/W₁ = M₂D₂H₂/W₂; convert men/women to efficiency units."
+   },
+   {
+    "slug": "tw-sub-alternate",
+    "name": "Working on alternate days / in turns",
+    "rules": {
+     "any": [
+      "re:alternate|turn|by turns|one after|each day alternately"
+     ]
+    },
+    "description": "Workers alternate days.",
+    "approach": "Work per cycle = sum of efficiencies; handle the last partial cycle."
+   },
+   {
+    "slug": "tw-sub-leave-join",
+    "name": "Someone leaves or joins midway",
+    "rules": {
+     "any": [
+      "re:left|leaves|joined|joins|after \\d+ days|before completion|quit"
+     ]
+    },
+    "description": "A works for some days, then B finishes.",
+    "approach": "Total work − work done = remaining; divide by the remaining efficiency."
+   },
+   {
+    "slug": "tw-sub-efficiency-ratio",
+    "name": "Efficiency comparison (x% more efficient)",
+    "rules": {
+     "any": [
+      "re:efficient|times as (?:fast|good)|faster|twice as|half as|% more"
+     ]
+    },
+    "description": "A is x% more efficient than B.",
+    "approach": "Efficiency ratio is the inverse of the time ratio."
+   },
+   {
+    "slug": "tw-sub-together",
+    "name": "Working together / individual time",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Combine rates of several workers.",
+    "approach": "Total work = LCM of times; add efficiencies."
+   }
+  ]
+ },
+ {
+  "chapter": "Pipes & Cisterns",
+  "slug": "pipes-cisterns",
+  "parent": "pipes",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "pipe-sub-leak",
+    "name": "Leak / emptying pipe",
+    "rules": {
+     "any": [
+      "re:leak|empt|outlet|waste|drain"
+     ]
+    },
+    "description": "Filling with an outlet or leak.",
+    "approach": "Outlet efficiency is negative; net = inlet − outlet."
+   },
+   {
+    "slug": "pipe-sub-sequence",
+    "name": "Pipes opened/closed at different times",
+    "rules": {
+     "any": [
+      "re:closed|turned off|after \\d+|alternate|opened .{0,30}after|then"
+     ]
+    },
+    "description": "Pipes switched on/off in sequence.",
+    "approach": "Track work done in each phase; LCM capacity helps."
+   },
+   {
+    "slug": "pipe-sub-together",
+    "name": "Pipes filling together",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Several inlets together.",
+    "approach": "Capacity = LCM of times; add efficiencies."
+   }
+  ]
+ },
+ {
+  "chapter": "Time, Speed & Distance",
+  "slug": "time-speed-distance",
+  "parent": "tsd-avg-speed",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "tsd-sub-train-train",
+    "name": "Two trains crossing each other",
+    "rules": {
+     "any": [
+      "re:two trains|other train|another train|trains? .{0,40}(?:opposite|same) direction|cross each other"
+     ]
+    },
+    "description": "Two trains crossing in same/opposite directions.",
+    "approach": "Time = (L₁ + L₂)/relative speed.",
+    "parent": "tsd-trains"
+   },
+   {
+    "slug": "tsd-sub-train-object",
+    "name": "Train crossing pole/platform/man/bridge",
+    "rules": {
+     "any": [
+      "re:train"
+     ]
+    },
+    "description": "Train passing a pole, man, platform or bridge.",
+    "approach": "Distance = train length (+ platform); convert km/h × 5/18.",
+    "parent": "tsd-trains"
+   },
+   {
+    "slug": "tsd-sub-race",
+    "name": "Races & circular tracks",
+    "rules": {
+     "any": [
+      "re:race|beats|start of|lead|circular|track|lap|round"
+     ]
+    },
+    "description": "A beats B by x m; meeting on a circular track.",
+    "approach": "Same time → distance ratio = speed ratio; first meeting on a circle = L/relative speed."
+   },
+   {
+    "slug": "tsd-sub-late-early",
+    "name": "Late / early arrival",
+    "rules": {
+     "any": [
+      "re:late|early|earlier|reaches? .{0,30}(?:minutes|min) (?:late|early)|on time|usual"
+     ]
+    },
+    "description": "Changing speed makes one late/early.",
+    "approach": "D = S₁S₂/(S₂ − S₁) × time difference."
+   },
+   {
+    "slug": "tsd-sub-meet-chase",
+    "name": "Meeting / overtaking (relative motion)",
+    "rules": {
+     "any": [
+      "re:meet|overtake|catch|chase|thief|police|towards each other|start(?:ed)? from .{0,40}(?:same|opposite)|relative"
+     ]
+    },
+    "description": "Two movers towards each other or chasing.",
+    "approach": "Toward: speeds add; chase: subtract; gap/relative speed."
+   },
+   {
+    "slug": "tsd-sub-average-speed",
+    "name": "Average speed",
+    "rules": {
+     "any": [
+      "re:average speed"
+     ]
+    },
+    "description": "Average speed over parts.",
+    "approach": "Equal distances: 2xy/(x + y); otherwise total distance ÷ total time."
+   },
+   {
+    "slug": "tsd-sub-stoppage",
+    "name": "Stoppage time",
+    "rules": {
+     "any": [
+      "re:stop|stoppage|halt"
+     ]
+    },
+    "description": "Speed with/without stoppages.",
+    "approach": "Stoppage per hour = (difference of speeds)/speed without stops × 60 min."
+   },
+   {
+    "slug": "tsd-sub-ratio-parts",
+    "name": "Speed–time ratios & journey in parts",
+    "rules": {
+     "any": [
+      "re:ratio|part|first|remaining|rest of|by (?:car|bus|cycle|bike|foot)|walk"
+     ]
+    },
+    "description": "Journey split across modes or speed ratios.",
+    "approach": "Speed ∝ 1/time for fixed distance."
+   },
+   {
+    "slug": "tsd-sub-basic",
+    "name": "Direct speed–time–distance",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "D = S × T computations.",
+    "approach": "Convert units first: km/h × 5/18 = m/s."
+   }
+  ]
+ },
+ {
+  "chapter": "Boats & Streams",
+  "slug": "boats-streams",
+  "parent": "boats",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "boat-sub-round-trip",
+    "name": "Round trip time / distance",
+    "rules": {
+     "any": [
+      "re:(?:go|goes|went) .{0,60}(?:come|comes|return)|back|round trip|and returns?|to and fro"
+     ]
+    },
+    "description": "Up and back the same distance in total time T.",
+    "approach": "T = d/(b + s) + d/(b − s)."
+   },
+   {
+    "slug": "boat-sub-time-ratio",
+    "name": "Upstream time is k × downstream time",
+    "rules": {
+     "any": [
+      "re:times|twice|thrice|ratio|double"
+     ]
+    },
+    "description": "Ratio of upstream to downstream time.",
+    "approach": "(b + s)/(b − s) = t_up/t_down."
+   },
+   {
+    "slug": "boat-sub-speeds",
+    "name": "Find boat / stream speed",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Given distances and times, find b and s.",
+    "approach": "b = (D + U)/2; s = (D − U)/2."
+   }
+  ]
+ },
+ {
+  "chapter": "Algebra",
+  "slug": "algebra",
+  "parent": "alg-identities",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "alg-sub-linear-word",
+    "name": "Linear equations from word problems",
+    "rules": {
+     "any": [
+      "re:marbles|toffees|students|tickets|chairs|pens|pencils|books|coins|notes|rupees|₹|apples|animals|legs|heads|people|persons|girls|boys|man|men|son|father|years|age"
+     ],
+     "none": [
+      "re:x\\s*\\+\\s*(?:\\(1\\)/\\(\\s*[a-z√]|1/[a-z√]|frac1[a-z√]|frac\\{?1\\}?\\{?[a-z√])"
+     ]
+    },
+    "description": "Statements translated into two linear equations.",
+    "approach": "Name the unknowns, write one equation per statement and eliminate."
+   },
+   {
+    "slug": "alg-sub-graph-lines",
+    "name": "Lines, graphs & consistency of linear equations",
+    "rules": {
+     "any": [
+      "re:parallel|coincid|infinitely many|no solution|unique solution|consistent|inconsistent|graph|intersect|x-axis|y-axis|slope|lines?\\b"
+     ]
+    },
+    "description": "Parallel/coincident lines, number of solutions, where a line meets the axes.",
+    "approach": "a₁/a₂ = b₁/b₂ ≠ c₁/c₂ → parallel (no solution); all equal → infinitely many."
+   },
+   {
+    "slug": "alg-sub-linear-system",
+    "name": "Simultaneous linear equations (2–3 variables)",
+    "rules": {
+     "any": [
+      "re:equations?|satisfy|simultaneous|system|solve"
+     ],
+     "all": [
+      "re:=[^=]+="
+     ],
+     "none": [
+      "re:[²³⁴]"
+     ]
+    },
+    "description": "Solve two or three linear equations together.",
+    "approach": "Eliminate one variable at a time; add/subtract equations to get x + y + z quickly."
+   },
+   {
+    "slug": "alg-sub-x-power-high",
+    "name": "x + 1/x = 2 or special values (x = 1, cube roots of unity)",
+    "rules": {
+     "any": [
+      "re:[⁵⁶⁷⁸⁹][⁰¹²³⁴⁵⁶⁷⁸⁹]|x[²³]?\\s*\\+\\s*x\\s*\\+\\s*1\\s*=\\s*0|\\^\\{?\\d{2,}"
+     ]
+    },
+    "description": "High powers like x⁵⁷ + 1/x⁵⁷ when x + 1/x = 2 or x² + x + 1 = 0.",
+    "approach": "x + 1/x = 2 ⇒ x = 1; x² + x + 1 = 0 ⇒ x³ = 1, reduce exponents mod 3."
+   },
+   {
+    "slug": "alg-sub-x-plus-1-over-x",
+    "name": "x + 1/x = k type (powers of x ± 1/x)",
+    "rules": {
+     "any": [
+      "re:[a-z]\\s*[+−-]\\s*(?:\\(1\\)/\\(\\s*[a-z√]|1/[a-z√]|frac1[a-z√]|frac\\{?1\\}?\\{?[a-z√])",
+      "re:[a-z][²³⁴]\\s*[+−-]\\s*(?:\\(1\\)/\\(\\s*[a-z√]|1/[a-z√]|frac1[a-z√]|frac\\{?1\\}?\\{?[a-z√])"
+     ]
+    },
+    "description": "Given x ± 1/x, find x² ± 1/x², x³ ± 1/x³, x⁴ …",
+    "approach": "x² + 1/x² = k² − 2; x³ + 1/x³ = k³ − 3k; x − 1/x from √(k² − 4)."
+   },
+   {
+    "slug": "alg-sub-abc-zero",
+    "name": "a + b + c = 0 and a³ + b³ + c³ − 3abc",
+    "rules": {
+     "any": [
+      "re:[a-z]\\s*\\+\\s*[a-z]\\s*\\+\\s*[a-z]\\s*=\\s*0|[a-z]³\\s*\\+\\s*[a-z]³\\s*\\+\\s*[a-z]³|3abc|3xyz|ab\\s*\\+\\s*bc\\s*\\+\\s*ca|xy\\s*\\+\\s*yz\\s*\\+\\s*zx|[a-z]²\\s*\\+\\s*[a-z]²\\s*\\+\\s*[a-z]²"
+     ]
+    },
+    "description": "Three-variable symmetric identities.",
+    "approach": "a³+b³+c³−3abc = (a+b+c)(a²+b²+c²−ab−bc−ca); if a+b+c = 0 then a³+b³+c³ = 3abc."
+   },
+   {
+    "slug": "alg-sub-sum-product",
+    "name": "Given a + b (or a − b) and ab → find powers",
+    "rules": {
+     "any": [
+      "re:[a-z]\\s*[+−-]\\s*[a-z]\\s*=\\s*-?[\\d√(]",
+      "re:[a-z]\\s*[+−-]\\s*\\d?[a-z]\\s*="
+     ],
+     "all": [
+      "re:[a-z]{2}\\s*=|[a-z]\\s*[a-z]\\s*=|product"
+     ]
+    },
+    "description": "From a ± b and ab find a² + b², a³ ± b³, a⁴ + b⁴.",
+    "approach": "a² + b² = (a+b)² − 2ab; a³ + b³ = (a+b)³ − 3ab(a+b)."
+   },
+   {
+    "slug": "alg-sub-cubic-factor",
+    "name": "Factorisation & division (a³ ± b³)/(a ± b), polynomial coefficients",
+    "rules": {
+     "any": [
+      "re:factor|divid|÷|coefficient|expansion|remainder|polynomial|= \\(?[a-z]x²|ax²\\s*\\+\\s*bx|a[x]?²\\s*\\+\\s*b"
+     ]
+    },
+    "description": "Divide a sum of cubes, find coefficients A, B, C, factors.",
+    "approach": "a³ ± b³ = (a ± b)(a² ∓ ab + b²); compare coefficients."
+   },
+   {
+    "slug": "alg-sub-numeric-identity",
+    "name": "Numeric identity evaluation (e.g. 428³ + 348³ over …)",
+    "rules": {
+     "any": [
+      "re:\\([\\d.]+\\)[²³]\\s*[+−-]\\s*\\([\\d.]+\\)[²³]|\\d{2,}\\s*(?:times|×)\\s*\\d{2,}|\\d{2,}[²³]\\s*[+−-]\\s*\\d{2,}[²³]|[\\d.]+\\s*×\\s*[\\d.]+\\s*×\\s*[\\d.]+"
+     ]
+    },
+    "description": "Large numbers arranged in a known identity.",
+    "approach": "Spot (a³ + b³)/(a² − ab + b²) = a + b and similar."
+   },
+   {
+    "slug": "alg-sub-surd-substitution",
+    "name": "Substitution with surds (x = √a + √b)",
+    "rules": {
+     "any": [
+      "re:[a-z]\\s*=\\s*\\d*\\s*[+−-]?\\s*√|[a-z]\\s*=\\s*\\(?\\d*√|√\\s*\\d+\\s*[+−-]\\s*√"
+     ]
+    },
+    "description": "x = 2 + √3 → find x² + 1/x² etc.",
+    "approach": "Compute 1/x by rationalising first (x = 2 + √3 ⇒ 1/x = 2 − √3)."
+   },
+   {
+    "slug": "alg-sub-quadratic",
+    "name": "Quadratic equations & roots",
+    "rules": {
+     "any": [
+      "re:roots?|quadratic|zeroes|zeros|x²\\s*[+−-]\\s*\\d*x\\s*[+−-]\\s*\\d+\\s*=\\s*0|discriminant"
+     ]
+    },
+    "description": "Roots, sum/product of roots, nature of roots.",
+    "approach": "Sum = −b/a; product = c/a; D = b² − 4ac."
+   },
+   {
+    "slug": "alg-sub-squares-sum-zero",
+    "name": "Sum of squares = 0 / min-max of expressions",
+    "rules": {
+     "any": [
+      "re:=\\s*0|minimum|maximum|least value|greatest value"
+     ]
+    },
+    "description": "(x−a)² + (y−b)² = 0 forces values; min/max of quadratic expressions.",
+    "approach": "Each square must be zero; complete the square for min/max."
+   },
+   {
+    "slug": "alg-sub-expression-value",
+    "name": "Evaluate / simplify expressions",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Substitute values or simplify algebraic fractions.",
+    "approach": "Simplify before substituting; try a convenient value test."
+   }
+  ]
+ },
+ {
+  "chapter": "Trigonometry",
+  "slug": "trigonometry",
+  "parent": "trig-identities",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "trig-sub-right-triangle",
+    "name": "Ratios from a right triangle / given one ratio",
+    "rules": {
+     "any": [
+      "re:right[- ]angled?|\\bif (?:sin|cos|tan|cot|sec|cosec|csc)\\s*[a-zθα]*\\s*=\\s*\\(?\\d|\\bif (?:sin|cos|tan|cot|sec|cosec)\\s*θ\\s*=\\s*\\(?[a-z0-9√]"
+     ],
+     "none": [
+      "re:[+−-]\\s*(?:sin|cos|tan|cot|sec|cosec)[^=]*="
+     ]
+    },
+    "description": "Given one ratio (sin θ = 12/13) or a right triangle, find others.",
+    "approach": "Draw the triangle, use a Pythagorean triplet, read off the ratio."
+   },
+   {
+    "slug": "trig-sub-complementary",
+    "name": "Complementary angles (sin x = cos y, θ-relations)",
+    "rules": {
+     "any": [
+      "re:(?:sin|cos|tan|cot|sec|cosec)\\s*\\(?\\d*\\s*[a-zθ]\\s*[+−-]\\s*\\d+°?\\)?\\s*=\\s*(?:sin|cos|tan|cot|sec|cosec)|(?:sin|cos|tan|cot|sec|cosec)\\s*\\d+[a-zθ]\\s*=\\s*(?:sin|cos|tan|cot|sec|cosec)",
+      "re:(?:sin|cos|tan|cot|sec|cosec)[²⁴]?\\s*\\(?(?!30[^0-9]|45[^0-9]|60[^0-9]|90[^0-9]|0[^0-9])\\d{1,2}\\s*(?:°|º|\\^?circ|\\^o|degrees?).{0,80}?(?:sin|cos|tan|cot|sec|cosec)[²⁴]?\\s*\\(?(?!30[^0-9]|45[^0-9]|60[^0-9]|90[^0-9]|0[^0-9])\\d{1,2}\\s*(?:°|º|\\^?circ|\\^o|degrees?)",
+      "re:90\\s*(?:°|º|\\^?circ|\\^o|degrees?)\\s*[−-]|\\(90"
+     ]
+    },
+    "description": "Products/sums of ratios of complementary angles; solve sin A = cos B.",
+    "approach": "sin θ = cos(90° − θ), tan θ·tan(90° − θ) = 1; if sin A = cos B then A + B = 90°."
+   },
+   {
+    "slug": "trig-sub-max-min",
+    "name": "Maximum / minimum value",
+    "rules": {
+     "any": [
+      "re:maximum|minimum|greatest value|least value|max|min"
+     ]
+    },
+    "description": "Max/min of a sin θ + b cos θ, sin²θ + cosec²θ etc.",
+    "approach": "a sin θ + b cos θ ∈ [−√(a²+b²), √(a²+b²)]; AM ≥ GM for x + 1/x types."
+   },
+   {
+    "slug": "trig-sub-compound-angle",
+    "name": "Compound / multiple angles & large angles",
+    "rules": {
+     "any": [
+      "re:\\((?:a|x|θ|α)\\s*[+−-]\\s*(?:b|y|β)\\)|(?:sin|cos|tan|cot|sec|cosec)[²³]?\\s*\\(?[23]\\s*(?:[a-zθα]|theta)|\\d{3,}\\s*(?:°|º|\\^?circ|\\^o|degrees?)"
+     ]
+    },
+    "description": "sin(A + B), cos 2A, sin 600°, tan(A + B) = √3.",
+    "approach": "Reduce large angles mod 360°, use ASTC signs; standard compound-angle formulas."
+   },
+   {
+    "slug": "trig-sub-standard-values",
+    "name": "Standard angle values (30°, 45°, 60° …)",
+    "rules": {
+     "any": [
+      "re:(?:sin|cos|tan|cot|sec|cosec)[²³]?\\s*\\(?(?:30|45|60|90|0|15|75|18|36|54|72)\\s*(?:°|º|\\^?circ|\\^o|degrees?)"
+     ],
+     "none": [
+      "re:θ|theta|[a-z]\\s*="
+     ]
+    },
+    "description": "Evaluate expressions of standard angle values.",
+    "approach": "Memorise the table; sin 18° = (√5 − 1)/4."
+   },
+   {
+    "slug": "trig-sub-given-sum",
+    "name": "Given sinθ ± cosθ / secθ ± tanθ = k",
+    "rules": {
+     "any": [
+      "re:(?:sin|cos|tan|cot|sec|cosec)\\s*[a-zθα]*\\s*[+−-]\\s*(?:sin|cos|tan|cot|sec|cosec)\\s*[a-zθα]*\\s*="
+     ]
+    },
+    "description": "From a given sum/difference, find another expression.",
+    "approach": "sec θ + tan θ = k ⇒ sec θ − tan θ = 1/k; square sinθ ± cosθ to get 2 sinθ cosθ."
+   },
+   {
+    "slug": "trig-sub-eliminate",
+    "name": "Eliminate θ (x = a sec θ, y = b tan θ …)",
+    "rules": {
+     "any": [
+      "re:[a-z]\\s*=\\s*\\d*\\s*(?:sin|cos|tan|cot|sec|cosec)|\\d+[a-z]\\s*=\\s*(?:sin|cos|tan|sec)|(?:sin|cos|tan|sec)\\s*[a-zθ]*\\s*[+−-]\\s*\\w+\\s*(?:sin|cos|tan|sec)\\s*[a-zθ]*\\s*=\\s*[a-z\\d]"
+     ]
+    },
+    "description": "Express a relation free of θ.",
+    "approach": "Isolate the ratios and use sin² + cos² = 1 / sec² − tan² = 1."
+   },
+   {
+    "slug": "trig-sub-solve-angle",
+    "name": "Solve for θ / find the angle",
+    "rules": {
+     "any": [
+      "re:value of [θα]|find [θα]|θ is equal|then θ|value of a and b|values of a and b|acute angle|then [a-z] is"
+     ]
+    },
+    "description": "Find θ satisfying an equation.",
+    "approach": "Reduce to a single ratio and compare with standard values."
+   },
+   {
+    "slug": "trig-sub-identity-simplify",
+    "name": "Identity simplification",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Simplify expressions using identities.",
+    "approach": "Convert to sin/cos; use Pythagorean identities; check with θ = 45°."
+   }
+  ]
+ },
+ {
+  "chapter": "Heights & Distances",
+  "slug": "heights-distances",
+  "parent": null,
+  "parentNew": [
+   "hd-core",
+   "Heights & distances",
+   "Angles of elevation/depression on right triangles.",
+   "Draw the figure, mark the right angles and use tan for height/distance."
+  ],
+  "patterns": [
+   {
+    "slug": "hd-sub-two-angles-move",
+    "name": "Observer moves: two angles of elevation",
+    "rules": {
+     "any": [
+      "re:walks?|moves?|towards|approach|away|changes? to|becomes|from (?:two|2) points|another point|two points|from a point .{0,80}from another"
+     ]
+    },
+    "description": "Angle changes from α to β as the observer moves d.",
+    "approach": "h = d·tanα·tanβ/(tanβ − tanα); 30°→60° gives h = d√3/2."
+   },
+   {
+    "slug": "hd-sub-depression-ships",
+    "name": "Angles of depression (ships, cars)",
+    "rules": {
+     "any": [
+      "re:depression"
+     ]
+    },
+    "description": "From a tower/lighthouse, angles of depression of objects.",
+    "approach": "Depression from the top = elevation from the object; distances add or subtract by side."
+   },
+   {
+    "slug": "hd-sub-two-towers",
+    "name": "Two buildings / pole and tower",
+    "rules": {
+     "any": [
+      "re:two (?:poles|towers|buildings|pillars)|another (?:pole|tower|building)|top of (?:a|the) (?:building|pole|tower) .{0,60}(?:top|foot) of"
+     ]
+    },
+    "description": "Elevation from the top/foot of one structure to another.",
+    "approach": "Draw a horizontal from the lower top; split the taller height into two parts."
+   },
+   {
+    "slug": "hd-sub-shadow",
+    "name": "Shadow & sun's elevation",
+    "rules": {
+     "any": [
+      "re:shadow|sun"
+     ]
+    },
+    "description": "Length of shadow vs height.",
+    "approach": "tan(elevation) = height/shadow."
+   },
+   {
+    "slug": "hd-sub-ladder-kite",
+    "name": "Ladder, kite, wire, ramp (single triangle)",
+    "rules": {
+     "any": [
+      "re:ladder|kite|string|wire|rope|ramp|slant|rests|leans|inclin"
+     ]
+    },
+    "description": "One right triangle: ladder against a wall, kite string, guy wire.",
+    "approach": "Pick sin/cos/tan by which two sides are involved."
+   },
+   {
+    "slug": "hd-sub-single-angle",
+    "name": "Single angle of elevation",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "One angle, one distance → height.",
+    "approach": "h = d·tan θ."
+   }
+  ]
+ },
+ {
+  "chapter": "Geometry",
+  "slug": "geometry",
+  "parent": "geo-triangles",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "geo-sub-coordinate",
+    "name": "Coordinate geometry in Geometry",
+    "rules": {
+     "any": [
+      "re:\\(\\s*-?\\d+\\s*,\\s*-?\\d+\\s*\\)|y\\s*=\\s*-?\\d*\\s*[mx]|x-axis|y-axis|coordinates|slope|origin"
+     ]
+    },
+    "description": "Points, lines, slopes inside Geometry papers.",
+    "approach": "Section formula, distance formula, slope = Δy/Δx."
+   },
+   {
+    "slug": "geo-sub-tangent-secant",
+    "name": "Tangent–secant & external point",
+    "rules": {
+     "any": [
+      "re:secant|tangents? .{0,80}(?:from|external|outside)|(?:from|external) point .{0,60}tangent|tangent segment|direct common|transverse common|common tangent"
+     ]
+    },
+    "description": "Tangent length from an external point, tangent-secant theorem, common tangents.",
+    "approach": "PT² = PA·PB; direct common tangent √(d² − (r₁ − r₂)²), transverse √(d² − (r₁ + r₂)²).",
+    "parent": "geo-circles"
+   },
+   {
+    "slug": "geo-sub-chord-distance",
+    "name": "Chord length & distance from centre",
+    "rules": {
+     "any": [
+      "re:chord"
+     ],
+     "all": [
+      "re:distance|radius|length|centre|center|apart|parallel|common chord"
+     ],
+     "none": [
+      "re:∠|angle"
+     ]
+    },
+    "description": "Perpendicular from centre bisects the chord; parallel chords; common chord.",
+    "approach": "(half-chord)² + d² = r².",
+    "parent": "geo-circles"
+   },
+   {
+    "slug": "geo-sub-circle-angles",
+    "name": "Angles in a circle & cyclic quadrilateral",
+    "rules": {
+     "any": [
+      "re:circle|cyclic|chord|arc|diameter|tangent|semicircle"
+     ]
+    },
+    "description": "Angle at centre/circumference, same segment, alternate segment, cyclic quadrilateral.",
+    "approach": "Angle at centre = 2 × angle at circumference; opposite angles of a cyclic quad sum to 180°.",
+    "parent": "geo-circles"
+   },
+   {
+    "slug": "geo-sub-centres",
+    "name": "Triangle centres (incentre, centroid, orthocentre, circumcentre)",
+    "rules": {
+     "any": [
+      "re:incentre|incenter|centroid|orthocentre|orthocenter|circumcentre|circumcenter|bisectors of ∠b and ∠c|bisectors .{0,30}meet|medians?|altitudes? .{0,30}meet"
+     ]
+    },
+    "description": "Angles at triangle centres, median properties.",
+    "approach": "∠BIC = 90° + A/2; ∠BOC = 2A; ∠BHC = 180° − A; centroid divides median 2:1."
+   },
+   {
+    "slug": "geo-sub-angle-bisector",
+    "name": "Angle-bisector theorem & internal division",
+    "rules": {
+     "any": [
+      "re:bisector|bisects"
+     ]
+    },
+    "description": "Bisector divides the opposite side in the ratio of adjacent sides.",
+    "approach": "BD/DC = AB/AC; external bisector divides externally."
+   },
+   {
+    "slug": "geo-sub-similarity-bpt",
+    "name": "Similar triangles, BPT & area ratios",
+    "rules": {
+     "any": [
+      "re:similar|∼|~|\\|\\||parallel to|bpt|thales|ratio of (?:the )?areas?|area of .{0,30}to .{0,30}area"
+     ]
+    },
+    "description": "Similar triangles, basic proportionality, ratio of areas.",
+    "approach": "Area ratio = (side ratio)²; DE ∥ BC ⇒ AD/DB = AE/EC."
+   },
+   {
+    "slug": "geo-sub-congruence",
+    "name": "Congruence criteria",
+    "rules": {
+     "any": [
+      "re:congruen|cong|≅|sss|sas|asa|rhs"
+     ]
+    },
+    "description": "Identify corresponding parts and criteria.",
+    "approach": "Match vertices in the stated order."
+   },
+   {
+    "slug": "geo-sub-pythagoras-sides",
+    "name": "Pythagoras, sides & triangle inequality",
+    "rules": {
+     "any": [
+      "re:right[- ]angled|hypotenuse|pythag|obtuse|acute|sides? of a triangle|can be the sides|perpendicular from|altitude|≥|>"
+     ]
+    },
+    "description": "Right-angle relations, Apollonius, nature of triangle from sides.",
+    "approach": "a² + b² vs c² decides acute/right/obtuse; sum of two sides > third."
+   },
+   {
+    "slug": "geo-sub-polygons",
+    "name": "Polygons & quadrilaterals (angles, diagonals)",
+    "rules": {
+     "any": [
+      "re:polygon|pentagon|hexagon|octagon|decagon|sides|interior angle|exterior angle|diagonals|parallelogram|rhombus|trapezium|rectangle|square|quadrilateral|kite"
+     ]
+    },
+    "description": "Interior/exterior angles, diagonals, quadrilateral properties.",
+    "approach": "Each exterior angle = 360°/n; diagonals = n(n − 3)/2."
+   },
+   {
+    "slug": "geo-sub-lines-angles",
+    "name": "Lines, parallel lines & angles",
+    "rules": {
+     "any": [
+      "re:parallel lines|transversal|vertically opposite|complement|supplement|linear pair|reflex|angles? .{0,20}(?:measure|equal)|line"
+     ]
+    },
+    "description": "Angles formed by lines and transversals.",
+    "approach": "Alternate angles equal; co-interior angles sum to 180°."
+   },
+   {
+    "slug": "geo-sub-triangle-angles",
+    "name": "Angles of a triangle (exterior angle etc.)",
+    "rules": {
+     "any": [
+      "re:triangle|δ|∆|△|delta|∠"
+     ]
+    },
+    "description": "Angle sum, exterior angle, isosceles base angles.",
+    "approach": "Exterior angle = sum of the opposite interior angles."
+   },
+   {
+    "slug": "geo-sub-mensuration-in-geo",
+    "name": "Areas & lengths inside Geometry",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Area/length computations filed under Geometry.",
+    "approach": "Use the standard area formulas."
+   }
+  ]
+ },
+ {
+  "chapter": "Mensuration 2D",
+  "slug": "mensuration-2d",
+  "parent": "mens-2d",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "m2-sub-path-border",
+    "name": "Paths, borders & cost of fencing/flooring",
+    "rules": {
+     "any": [
+      "re:path|border|verandah|fenc|flooring|tiles?|carpet|cost of|paint|plaster|lawn|garden|field|park|room|wall|cultivat"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Path around/inside a rectangle, cost per m².",
+    "approach": "Path area = outer − inner; two crossing roads: w(l + b − w)."
+   },
+   {
+    "slug": "m2-sub-sector-arc",
+    "name": "Sector, arc & segment",
+    "rules": {
+     "any": [
+      "re:sector|arc|segment|minute hand|clock|pendulum"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Arc length, sector area, area swept by a hand.",
+    "approach": "Arc = (θ/360)·2πr; sector = (θ/360)·πr²."
+   },
+   {
+    "slug": "m2-sub-circle-wheel",
+    "name": "Circle, ring & wheel revolutions",
+    "rules": {
+     "any": [
+      "re:wheel|revolution|ring|circumference|annul|concentric|circular"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Circumference, revolutions, circular rings.",
+    "approach": "Distance = revolutions × 2πr; ring area = π(R² − r²)."
+   },
+   {
+    "slug": "m2-sub-inscribed",
+    "name": "Inscribed / circumscribed figures",
+    "rules": {
+     "any": [
+      "re:inscribed|circumscrib|incircle|circumcircle|in-?radius|circum-?radius|inside a (?:circle|square)"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Circle in a triangle/square and vice versa.",
+    "approach": "Equilateral: R = a/√3, r = a/(2√3); r = Area/s."
+   },
+   {
+    "slug": "m2-sub-triangle-area",
+    "name": "Triangle area (Heron, equilateral, isosceles)",
+    "rules": {
+     "any": [
+      "re:triangle|δ|∆|△|delta|heron|equilateral|isosceles|scalene"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Triangle area from sides or special shapes.",
+    "approach": "Heron: √(s(s−a)(s−b)(s−c)); equilateral √3a²/4."
+   },
+   {
+    "slug": "m2-sub-quadrilateral",
+    "name": "Rectangles, squares, rhombus, trapezium, parallelogram",
+    "rules": {
+     "any": [
+      "re:rectang|square|rhombus|trapez|parallelogram|quadrilateral|diagonal"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Area/perimeter/diagonals of quadrilaterals.",
+    "approach": "Rhombus area = d₁d₂/2; trapezium = (a + b)h/2."
+   },
+   {
+    "slug": "m2-sub-change-percent",
+    "name": "% change in area/perimeter",
+    "rules": {
+     "any": [
+      "re:%|percent"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Dimensions change by %, find % change in area.",
+    "approach": "Successive % formula on the dimensions."
+   },
+   {
+    "slug": "m2-sub-polygon-other",
+    "name": "Hexagon, polygons & composite figures",
+    "rules": {
+     "any": [
+      "re:hexagon|polygon|octagon|shaded|figure|composite|semicircle|circle"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Regular polygons, composite or shaded areas.",
+    "approach": "Hexagon = 6 × equilateral triangle = (3√3/2)a²."
+   },
+   {
+    "slug": "m2-sub-other-2d",
+    "name": "Other plane mensuration",
+    "rules": {
+     "any": [
+      "re:^"
+     ],
+     "none": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ]
+    },
+    "description": "Remaining 2D items.",
+    "approach": "Use the formula bank."
+   }
+  ]
+ },
+ {
+  "chapter": "Mensuration 3D",
+  "slug": "mensuration-3d",
+  "parent": "mens-3d",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "m3-sub-melt-recast",
+    "name": "Melting & recasting (volume conserved)",
+    "rules": {
+     "any": [
+      "re:melt|recast|re-?cast|lead shots|can be (?:obtained|made) from|made into|moulded|formed into|converted into|drawn into a wire"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Solids melted into other solids; number of balls, wire length.",
+    "approach": "Volume before = volume after; count = big volume ÷ small volume."
+   },
+   {
+    "slug": "m3-sub-water-level",
+    "name": "Water rise / filling & flow",
+    "rules": {
+     "any": [
+      "re:water level|rise|raised|immers|dropped|submerg|flow|pipe|tank|filled|poured|litre|liter|capacity|hold"
+     ],
+     "all": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic|tank|vessel|container|reservoir"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Level rise when a solid is immersed; filling time through a pipe.",
+    "approach": "Volume displaced = base area × rise; flow = area × speed × time."
+   },
+   {
+    "slug": "m3-sub-frustum-cut",
+    "name": "Frustum & cut solids",
+    "rules": {
+     "any": [
+      "re:frustum|cut|parallel to the base|plane|bucket"
+     ],
+     "all": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Cone cut by a plane, bucket volumes.",
+    "approach": "V = (πh/3)(R² + r² + Rr); small cone similar to big."
+   },
+   {
+    "slug": "m3-sub-hollow-shell",
+    "name": "Hollow solids, pipes & shells",
+    "rules": {
+     "any": [
+      "re:hollow|thickness|inner|outer|internal|external|shell|tube|pipe"
+     ],
+     "all": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Hollow cylinders/spheres, metal used.",
+    "approach": "Metal volume = outer − inner."
+   },
+   {
+    "slug": "m3-sub-percent-change",
+    "name": "% change in volume/surface",
+    "rules": {
+     "any": [
+      "re:%|percent|doubled|tripled|halved|increased|decreased|ratio"
+     ],
+     "all": [
+      "re:volume|surface area|cylinder|cone|sphere|hemisphere|cuboid|cube\\b|cubical|cuboidal|prism|pyramid|frustum|tetrahedron|melt|recast|litre|liter|cm³|m³|cubic"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Radius/height scaled → % change in volume or surface; ratios of solids.",
+    "approach": "Volume scales as k³, surface as k² for similar solids."
+   },
+   {
+    "slug": "m3-sub-sphere-hemisphere",
+    "name": "Sphere & hemisphere",
+    "rules": {
+     "any": [
+      "re:sphere|hemisphere|ball|globe|bowl|dome"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Volume/surface of spheres and hemispheres.",
+    "approach": "V = 4πr³/3; TSA(hemisphere) = 3πr²."
+   },
+   {
+    "slug": "m3-sub-cone",
+    "name": "Cone",
+    "rules": {
+     "any": [
+      "re:cone|conical|tent"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Cone volume, slant height, CSA.",
+    "approach": "l = √(r² + h²); CSA = πrl; V = πr²h/3."
+   },
+   {
+    "slug": "m3-sub-cylinder",
+    "name": "Cylinder",
+    "rules": {
+     "any": [
+      "re:cylind|roller|well|drum|pillar"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Cylinder volume/CSA/TSA.",
+    "approach": "V = πr²h; CSA = 2πrh."
+   },
+   {
+    "slug": "m3-sub-cube-cuboid",
+    "name": "Cube & cuboid",
+    "rules": {
+     "any": [
+      "re:cube|cuboid|cubical|cuboidal|box|brick|room|hall|walls|ceiling|block"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Volume, surface, diagonal of cubes/cuboids.",
+    "approach": "Diagonal = √(l² + b² + h²); TSA = 2(lb + bh + hl)."
+   },
+   {
+    "slug": "m3-sub-prism-pyramid",
+    "name": "Prism, pyramid & tetrahedron",
+    "rules": {
+     "any": [
+      "re:prism|pyramid|tetrahedron"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Right prisms and pyramids.",
+    "approach": "Prism V = base area × h; pyramid V = base area × h/3."
+   },
+   {
+    "slug": "m3-sub-other-3d",
+    "name": "Other 3D",
+    "rules": {
+     "any": [
+      "re:volume|surface area|cm³|m³|cubic"
+     ],
+     "chapters": [
+      "mensuration-2d",
+      "geometry"
+     ]
+    },
+    "description": "Remaining solid mensuration.",
+    "approach": "Identify the solid and apply its formula."
+   }
+  ]
+ },
+ {
+  "chapter": "Coordinate Geometry",
+  "slug": "coordinate-geometry",
+  "parent": null,
+  "parentNew": [
+   "coord-core",
+   "Coordinate geometry",
+   "Points and lines on the Cartesian plane.",
+   "Use section, distance and slope formulas."
+  ],
+  "patterns": [
+   {
+    "slug": "coord-sub-all",
+    "name": "Coordinate geometry (section, distance, slope, area)",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Section formula, distance, slope, triangle area with coordinates.",
+    "approach": "Area = ½|x₁(y₂−y₃) + x₂(y₃−y₁) + x₃(y₁−y₂)|."
+   }
+  ]
+ },
+ {
+  "chapter": "Data Interpretation",
+  "slug": "data-interpretation",
+  "parent": null,
+  "parentNew": [
+   "di-core",
+   "Data interpretation",
+   "Tables, bar/line/pie charts and frequency data.",
+   "Extract only needed values; compute with ratios and approximations."
+  ],
+  "patterns": [
+   {
+    "slug": "di-sub-pie",
+    "name": "Pie chart",
+    "rules": {
+     "any": [
+      "re:pie[- ]?chart|pie diagram|sector|degree|central angle"
+     ]
+    },
+    "description": "Percent/degree pie charts.",
+    "approach": "Value = total × angle/360 (or × %/100); compare sectors directly as ratios."
+   },
+   {
+    "slug": "di-sub-line",
+    "name": "Line graph",
+    "rules": {
+     "any": [
+      "re:line[- ]?graph|line chart"
+     ]
+    },
+    "description": "Trends over years from a line graph.",
+    "approach": "Read values once into a mini table; % change = (new − old)/old."
+   },
+   {
+    "slug": "di-sub-bar",
+    "name": "Bar graph",
+    "rules": {
+     "any": [
+      "re:bar[- ]?(?:graph|chart|diagram)|histogram|column chart"
+     ]
+    },
+    "description": "Simple/multiple/stacked bar graphs.",
+    "approach": "Note the scale; for stacked bars subtract the lower segment."
+   },
+   {
+    "slug": "di-sub-frequency",
+    "name": "Frequency / cumulative-frequency table",
+    "rules": {
+     "any": [
+      "re:less than \\d+|more than \\d+|frequency|class interval|cumulative|\\d+\\s*-\\s*\\d+\\s+\\d+\\s+\\d+\\s*-\\s*\\d+"
+     ]
+    },
+    "description": "Grouped data tables (less than / more than).",
+    "approach": "Convert cumulative counts to class frequencies by subtraction."
+   },
+   {
+    "slug": "di-sub-table",
+    "name": "Table DI",
+    "rules": {
+     "any": [
+      "re:table|\\*\\*|<td|following data|given data"
+     ]
+    },
+    "description": "Tabular data: totals, averages, ratios, % change.",
+    "approach": "Work with ratios before multiplying; approximate when options are far apart."
+   },
+   {
+    "slug": "di-sub-figure-other",
+    "name": "Graph / chart (type not stated)",
+    "rules": {
+     "any": [
+      "re:graph|chart|figure|diagram|!\\["
+     ]
+    },
+    "description": "Image-based DI where the chart type is not named in text.",
+    "approach": "Identify the chart first, then extract only the values needed."
+   },
+   {
+    "slug": "di-sub-followup",
+    "name": "Follow-up question on a shared data set",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Second/third question from the same table or chart (data not repeated).",
+    "approach": "Re-use the values you extracted in the first question."
+   }
+  ]
+ },
+ {
+  "chapter": "Statistics",
+  "slug": "statistics",
+  "parent": "stats-central",
+  "parentNew": null,
+  "patterns": [
+   {
+    "slug": "stat-sub-histogram",
+    "name": "Histogram / ogive reading",
+    "rules": {
+     "any": [
+      "re:histogram|ogive|frequency polygon"
+     ]
+    },
+    "description": "Read counts from a histogram.",
+    "approach": "Bar height = frequency of the class; add adjacent bars as asked."
+   },
+   {
+    "slug": "stat-sub-grouped",
+    "name": "Mean/median/mode of grouped data",
+    "rules": {
+     "any": [
+      "re:class interval|frequency|\\d+\\s*-\\s*\\d+\\s+\\d+"
+     ]
+    },
+    "description": "Median/mode formula on a frequency table.",
+    "approach": "Median = l + ((n/2 − cf)/f)·h; Mode = l + ((f₁ − f₀)/(2f₁ − f₀ − f₂))·h."
+   },
+   {
+    "slug": "stat-sub-dispersion",
+    "name": "Range, variance & standard deviation",
+    "rules": {
+     "any": [
+      "re:range|variance|standard deviation|deviation|dispersion|quartile"
+     ]
+    },
+    "description": "Spread measures.",
+    "approach": "σ² = Σx²/n − (x̄)²; adding a constant leaves σ unchanged."
+   },
+   {
+    "slug": "stat-sub-ungrouped",
+    "name": "Mean/median/mode of raw data",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Central tendency of a list of numbers.",
+    "approach": "Sort first for the median; mode = most frequent; empirical: Mode = 3 Median − 2 Mean."
+   }
+  ]
+ },
+ {
+  "chapter": "Probability",
+  "slug": "probability",
+  "parent": null,
+  "parentNew": [
+   "prob-core",
+   "Probability",
+   "Classical probability, independent events and set algebra.",
+   "Count carefully; use complements for 'at least'."
+  ],
+  "patterns": [
+   {
+    "slug": "prob-sub-independent",
+    "name": "Independent events (solve / hit target / truth)",
+    "rules": {
+     "any": [
+      "re:solv|hit|target|truth|speak|contradict|independent|exactly one|at least one|shots?"
+     ]
+    },
+    "description": "A, B, C act independently; probability at least one / exactly one.",
+    "approach": "P(at least one) = 1 − Π(1 − pᵢ); exactly one = Σ pᵢΠ(1 − pⱼ)."
+   },
+   {
+    "slug": "prob-sub-cards-dice-coins",
+    "name": "Cards, dice, coins & balls",
+    "rules": {
+     "any": [
+      "re:card|dice|die|coin|ball|marble|bag|jar|urn"
+     ]
+    },
+    "description": "Classical probability with standard objects.",
+    "approach": "Count favourable/total; with/without replacement changes the denominator."
+   },
+   {
+    "slug": "prob-sub-set-algebra",
+    "name": "Set algebra P(A ∪ B), odds",
+    "rules": {
+     "any": [
+      "re:∪|∩|cup|cap|odds|mutually|p\\(a"
+     ]
+    },
+    "description": "Addition rule, odds for/against.",
+    "approach": "P(A ∪ B) = P(A) + P(B) − P(A ∩ B); odds against = (1 − p) : p."
+   },
+   {
+    "slug": "prob-sub-numbers",
+    "name": "Numbers chosen at random",
+    "rules": {
+     "any": [
+      "re:^"
+     ]
+    },
+    "description": "Divisibility-based selections.",
+    "approach": "Inclusion–exclusion on multiples."
+   }
+  ]
+ }
+]

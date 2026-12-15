@@ -1,10 +1,17 @@
 /* Idempotent seed: subjects, chapter taxonomy, pattern library, theory,
    mock templates. Existing rows are left untouched (your edits are safe).
    Run: npm run db:seed */
-import { PrismaClient, SubjectCode, TheoryKind } from "@prisma/client";
+import { Prisma, PrismaClient, SubjectCode, TheoryKind } from "@prisma/client";
 import { PATTERNS } from "./seed-data/patterns";
 import { CHAPTERS } from "./seed-data/taxonomy";
 import { THEORY } from "./seed-data/theory";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+type SubChapter = {
+  chapter: string; slug: string; parent: string | null; parentNew: [string, string, string, string] | null;
+  patterns: { slug: string; name: string; parent?: string; description: string; approach: string; rules: Record<string, unknown> }[];
+};
 
 const db = new PrismaClient();
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -131,6 +138,34 @@ async function main() {
       }
     }
   }
+  // Detailed Maths sub-patterns (generated from notes_build/patterns/taxonomy.py). Unlike the
+  // library above, these are kept in sync on every seed: the app has no editor for them, and the
+  // classifier relies on `rules.seq` (first match wins inside a chapter).
+  const SUB: SubChapter[] = JSON.parse(readFileSync(join(__dirname, "seed-data", "math-subpatterns.json"), "utf8"));
+  let seq = 0, sp = 0;
+  for (const ch of SUB) {
+    const cid = await chapterId("MATH", ch.chapter);
+    let parentSlug = ch.parent;
+    if (!parentSlug && ch.parentNew) {
+      const [slug, name, description, approach] = ch.parentNew;
+      await db.pattern.upsert({
+        where: { slug },
+        create: { subjectId: subj.MATH, chapterId: cid, slug, name, description, approach, rules: {} },
+        update: { chapterId: cid, name, description, approach },
+      });
+      parentSlug = slug;
+    }
+    const parent = parentSlug ? await db.pattern.findUnique({ where: { slug: parentSlug } }) : null;
+    for (const p of ch.patterns) {
+      const own = p.parent ? await db.pattern.findUnique({ where: { slug: p.parent } }) : null;
+      const data = {
+        subjectId: subj.MATH, chapterId: cid, parentId: (own ?? parent)?.id ?? null, name: p.name,
+        description: p.description, approach: p.approach, rules: { ...p.rules, seq: ++seq } as Prisma.InputJsonObject,
+      };
+      await db.pattern.upsert({ where: { slug: p.slug }, create: { slug: p.slug, ...data }, update: data });
+      sp++;
+    }
+  }
   for (const m of MOCKS) {
     const exists = await db.mockTemplate.findFirst({ where: { name: m.name, userId: null } });
     if (!exists) await db.mockTemplate.create({ data: m });
@@ -139,7 +174,7 @@ async function main() {
   // ask the worker to (re)classify questions against the pattern library
   const pending = await db.ingestJob.findFirst({ where: { type: "classify", status: { in: ["QUEUED", "RUNNING"] } } });
   if (!pending) await db.ingestJob.create({ data: { type: "classify", params: { chain: false } } });
-  console.log(`seed: +${t} theory items, +${p} patterns, ${MOCKS.length} mock templates checked; classify job queued`);
+  console.log(`seed: +${t} theory items, +${p} patterns, ${sp} maths sub-patterns synced, ${MOCKS.length} mock templates checked; classify job queued`);
 }
 
 main().finally(() => db.$disconnect());

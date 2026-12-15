@@ -116,6 +116,7 @@ export async function GET(req: NextRequest) {
     else if (f.bookmarkTag) title = `Bookmarks: ${f.bookmarkTag}`;
     else title = mode === "mixed" ? "Mixed practice" : "Custom practice";
     if (f.subjects?.length && !f.paper) title += ` · ${f.subjects.map((x) => SUBJ[x]).join(" + ")}`;
+    if (f.tiers?.length === 1 && f.tiers[0] > 0 && !f.paper) title += ` · Tier-${f.tiers[0] === 2 ? "II" : "I"}`;
     if (total > ids.length) title += ` (batch ${Math.floor(offset / Math.max(1, limit)) + 1})`;
   }
   if (!ids.length) {

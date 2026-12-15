@@ -14,7 +14,7 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
   for (const r of rows) bySubject.set(r.subject, [...(bySubject.get(r.subject) ?? []), r]);
   return (
     <div className="space-y-6">
-      <PageHeader kicker="Pattern intelligence" title="Patterns"
+      <PageHeader kicker="Pattern intelligence" title="Patterns" actions={<Link href="/coverage" className="btn btn-ghost">Maths coverage by sub-pattern</Link>}
         subtitle="A pattern is a recognisable question type with one solving approach. Mastery here is about the pattern; it never marks any question as completed." />
       <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
       <div className="flex flex-wrap gap-2">

@@ -28,7 +28,7 @@ def _match(rules: dict, text: str) -> bool:
 
 def classify(conn, subject_code: str | None, log) -> dict:
     pats = conn.execute(
-        'SELECT p.id, p.rules, p."chapterId", s.code FROM "Pattern" p JOIN "Subject" s ON s.id=p."subjectId" '
+        'SELECT p.id, p.rules, p."chapterId", p."parentId", s.code FROM "Pattern" p JOIN "Subject" s ON s.id=p."subjectId" '
         + ("WHERE s.code=%s" if subject_code else ""), (subject_code,) if subject_code else ()).fetchall()
     by_subj = defaultdict(list)
     for p in pats:
@@ -40,15 +40,35 @@ def classify(conn, subject_code: str | None, log) -> dict:
             (code,)).fetchall()
         conn.execute('DELETE FROM "QuestionPattern" qp USING "Question" q, "Subject" s WHERE qp."questionId"=q.id '
                      'AND q."subjectId"=s.id AND s.code=%s AND qp.origin=%s', (code, "rule"))
+        # Ranked sub-patterns (rules.seq): a question gets only the FIRST that matches — its own
+        # chapter's list first, then sub-patterns that also accept that chapter (rules.chapters,
+        # for questions filed under a neighbouring chapter) — plus that sub-pattern's parent.
+        # Unranked patterns keep the original behaviour: every matching pattern is linked.
+        slug_chapter = {c["slug"]: c["id"] for c in conn.execute(
+            'SELECT c.id, c.slug FROM "Chapter" c JOIN "Subject" s ON s.id=c."subjectId" WHERE s.code=%s', (code,)).fetchall()}
+        plain = [p for p in plist if "seq" not in (p["rules"] or {})]
+        ranked = sorted((p for p in plist if "seq" in (p["rules"] or {})), key=lambda p: p["rules"]["seq"])
+        own, extra = defaultdict(list), defaultdict(list)
+        for p in ranked:
+            own[p["chapterId"]].append(p)
+            for s in p["rules"].get("chapters", []):
+                if s in slug_chapter:
+                    extra[slug_chapter[s]].append(p)
         batch = []
         for r in rows:
             text = " " + (r["text"] + " " + r["opts"]).lower() + " "
-            for p in plist:
+            for p in plain:
                 if p["chapterId"] and r["chapterId"] and p["chapterId"] != r["chapterId"]:
                     # chapter-scoped patterns only match inside their chapter (unsorted OCR chapters excepted)
                     continue
                 if _match(p["rules"] or {}, text):
                     batch.append((r["id"], p["id"]))
+            for p in own.get(r["chapterId"], []) + extra.get(r["chapterId"], []):
+                if _match(p["rules"], text):
+                    batch.append((r["id"], p["id"]))
+                    if p["parentId"]:
+                        batch.append((r["id"], p["parentId"]))
+                    break
         with conn.cursor() as cur:
             cur.executemany('INSERT INTO "QuestionPattern"("questionId","patternId",origin,confidence) VALUES (%s,%s,\'rule\',0.7) '
                             'ON CONFLICT DO NOTHING', batch)
