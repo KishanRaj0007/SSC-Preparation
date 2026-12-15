@@ -135,13 +135,13 @@ export async function saveTemplateConfig(fd: FormData) {
 
 /**
  * Timed simulation of one official CGL shift (recorded in mock history as kind "paper").
- * Sections follow the 2026 sectional timing; GA is absent because the source dataset has no GA papers.
+ * Sections follow the 2026 sectional timing; GA is included where it was imported from an official-paper PDF.
  */
 export async function startPaperMock(fd: FormData) {
   const u = await requireUser();
   const paper = String(fd.get("paper"));
   const qs = await db.question.findMany({
-    where: { examRaw: paper, sourceSection: "dataset:ssc-all-exam", textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } },
+    where: { examRaw: paper, sourceSection: { in: ["dataset:ssc-all-exam", "pdf:official-paper"] }, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } },
     select: { id: true, examTier: true, subject: { select: { code: true, order: true } } }, orderBy: { code: "asc" },
   });
   if (!qs.length) fail(new Error("No answerable questions in this paper."));

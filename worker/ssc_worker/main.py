@@ -426,6 +426,21 @@ def cmd_import_cgl(a) -> None:
     log(f"figures: {res['figures_ok']}/{res['figures']} stored locally")
 
 
+def cmd_import_official(a) -> None:
+    from pathlib import Path
+
+    from . import analysis, official_pdf
+
+    conn = connect()
+    log = lambda m: print(m, flush=True)  # noqa: E731
+    subjects = [x.strip().upper() for x in a.subjects.split(",") if x.strip()]
+    official_pdf.run_import(conn, Path(a.folder), subjects, log, dry_run=a.dry_run)
+    if not a.dry_run:
+        for code in subjects:
+            analysis.classify(conn, code, log)
+        analysis.dedupe(conn, log)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="ssc_worker")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -443,6 +458,10 @@ def main() -> None:
     ic.add_argument("dataset", help="path to the cloned ssc-all-exam repository")
     ic.add_argument("--subjects", default="MATH,REAS,ENG", help="dataset subject codes: MATH, REAS, ENG, COMPUTER")
     ic.add_argument("--no-images", action="store_true", help="skip downloading figures (keeps remote links)")
+    io = sub.add_parser("import-official", help="import SSC CGL Tier-I 'Official Paper' PDFs (one per shift) from a folder")
+    io.add_argument("folder")
+    io.add_argument("--subjects", default="GA", help="app subject codes to import: GA, REASONING, MATH, ENGLISH")
+    io.add_argument("--dry-run", action="store_true")
     e = sub.add_parser("enqueue")
     e.add_argument("type", choices=list(HANDLERS))
     e.add_argument("--doc")
@@ -458,6 +477,8 @@ def main() -> None:
         cmd_register(a)
     elif a.cmd == "import-cgl":
         cmd_import_cgl(a)
+    elif a.cmd == "import-official":
+        cmd_import_official(a)
     elif a.cmd == "enqueue":
         conn = connect()
         print(enqueue(conn, a.type, a.doc, json.loads(a.params)))

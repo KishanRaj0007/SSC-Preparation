@@ -40,6 +40,11 @@ export function parseFilter(sp: SP): QFilter {
     return raw.flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean);
   };
   const g = (k: string) => all(k)[0];
+  // single value taken as-is: paper names contain commas ("12 Sept, 2025")
+  const one = (k: string): string | undefined => {
+    const v = sp instanceof URLSearchParams ? sp.get(k) : ([] as string[]).concat(sp[k] ?? [])[0];
+    return v?.trim() || undefined;
+  };
   const nums = (k: string) => all(k).map(Number).filter((n) => Number.isFinite(n));
   const subjects = all("subject") as SubjectCode[];
   const chapterIds = all("chapter");
@@ -61,7 +66,7 @@ export function parseFilter(sp: SP): QFilter {
     q: g("q"),
     includeDuplicates: g("dupes") === "1",
     collectionId: g("collection"),
-    paper: g("paper"),
+    paper: one("paper"),
     bookmarkTag: g("btag"),
     errorCategory: g("ecat"),
     errorSeverity: all("esev").length ? all("esev") : undefined,

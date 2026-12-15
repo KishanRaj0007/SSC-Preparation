@@ -21,7 +21,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Promi
            count(st."questionId") FILTER (WHERE st.attempts > 0 AND st.correct > 0 AND st.wrong = 0) "right"
     FROM "Question" q JOIN "Subject" s ON s.id = q."subjectId"
     LEFT JOIN "QuestionState" st ON st."questionId" = q.id AND st."userId" = ${user.id}
-    WHERE q."sourceSection" = 'dataset:ssc-all-exam' AND q."examRaw" IS NOT NULL
+    WHERE q."sourceSection" IN ('dataset:ssc-all-exam', 'pdf:official-paper') AND q."examRaw" IS NOT NULL
     GROUP BY q."examRaw", s.code, s."order" ORDER BY d DESC NULLS LAST, q."examRaw", s."order"`;
   if (!rows.length) {
     return (
@@ -60,11 +60,11 @@ export default async function PapersPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <PageHeader kicker="Previous papers" title="SSC CGL papers"
-        subtitle={<>{fmt(papers.size)} official papers · {fmt(total)} Quant, Reasoning, English and Computer questions. {counts.done} completed · {counts.progress} in progress · {counts.new} not started.</>} />
+        subtitle={<>{fmt(papers.size)} official papers · {fmt(total)} questions. {counts.done} completed · {counts.progress} in progress · {counts.new} not started.</>} />
       <HowTo items={[
         <><b>Timed</b> runs the whole shift as an exam (2026 sectional timing, no pause) and records it in Mock History. <b>Untimed</b> section buttons open it as practice in the order it was set.</>,
         "Status: Not started, In progress, Completed (every answerable question attempted). The score shown is a raw score from your answers so far (+2/−0.5 Tier-I, +3/−1 Tier-II), counting a question as right only if you never missed it.",
-        "Source: the public ssc-all-exam dataset. Its answer keys and solutions come from a test-series site and are labelled \"external\" until you verify them. GA is not in that dataset.",
+        "Source: the public ssc-all-exam dataset. Its answer keys and solutions come from a test-series site and are labelled \"external\" until you verify them. GA for the 2025 Tier-I shifts comes from the official-paper PDFs of those shifts (answers only, no worked solutions).",
       ]} />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/papers" className={chip(!sp.tier && !sp.year && !sp.status)}>All</Link>
