@@ -54,8 +54,14 @@ def classify(conn, subject_code: str | None, log) -> dict:
             for s in p["rules"].get("chapters", []):
                 if s in slug_chapter:
                     extra[slug_chapter[s]].append(p)
+        # questions tagged by hand (origin 'manual') keep exactly those tags
+        manual = {x["questionId"] for x in conn.execute(
+            'SELECT DISTINCT qp."questionId" FROM "QuestionPattern" qp JOIN "Question" q ON q.id=qp."questionId" '
+            'JOIN "Subject" s ON s.id=q."subjectId" WHERE s.code=%s AND qp.origin=%s', (code, "manual")).fetchall()}
         batch = []
         for r in rows:
+            if r["id"] in manual:
+                continue
             text = " " + (r["text"] + " " + r["opts"]).lower() + " "
             for p in plain:
                 if p["chapterId"] and r["chapterId"] and p["chapterId"] != r["chapterId"]:
@@ -80,8 +86,11 @@ def classify(conn, subject_code: str | None, log) -> dict:
 
 
 def dedupe(conn, log, threshold: float = 0.85) -> dict:
-    rows = conn.execute('SELECT id, "subjectId", "contentHash", text, options::text AS opts, "createdAt" '
+    rows = conn.execute('SELECT id, "subjectId", "contentHash", text, options::text AS opts, "createdAt", "examRaw" '
                         'FROM "Question" ORDER BY "createdAt", id').fetchall()
+    # two questions of the same paper are never copies of each other (e.g. the blanks of one cloze passage)
+    paper = {r["id"]: r["examRaw"] for r in rows}
+    same_paper = lambda a, b: paper[a] is not None and paper[a] == paper[b]  # noqa: E731
     conn.execute('UPDATE "Question" SET "duplicateOfId"=NULL, similarity=NULL')
     first_by_hash: dict[str, str] = {}
     exact = near = 0
@@ -90,7 +99,7 @@ def dedupe(conn, log, threshold: float = 0.85) -> dict:
     index: dict[str, list[str]] = defaultdict(list)
     for r in rows:
         key = r["subjectId"] + r["contentHash"]
-        if key in first_by_hash:
+        if key in first_by_hash and not same_paper(first_by_hash[key], r["id"]):
             updates.append((first_by_hash[key], 1.0, r["id"]))
             exact += 1
             continue
@@ -115,7 +124,7 @@ def dedupe(conn, log, threshold: float = 0.85) -> dict:
                 continue
             seen.add((qid, o))
             os_, oset = sh[o]
-            if os_ != subj:
+            if os_ != subj or same_paper(qid, o):
                 continue
             j = jaccard(s, oset)
             if j >= threshold:

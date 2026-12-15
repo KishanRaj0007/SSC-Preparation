@@ -238,19 +238,21 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                 continue
             for i, q in enumerate(qs):
                 q["section"], q["n"] = TIER1_SECTIONS[i // 25][0], i % 25 + 1
-            tier, note = 1, NOTE_BILINGUAL
+            tier, note, got = 1, NOTE_BILINGUAL, Counter(q["section"] for q in qs)
         else:
             qs = parse_sheet(f)
             sheet_doc = fitz.open(str(f))
             got = Counter(q["section"] for q in qs)
-            tier = 2 if got.get("COMPUTER") else 1
-            expect = {"GA": 25, "MATH": 30, "REASONING": 30, "ENGLISH": 45, "COMPUTER": 20} if tier == 2 else \
-                     {"GA": 25, "MATH": 25, "REASONING": 25, "ENGLISH": 25}
+            single = len(got) == 1
+            tier = 2 if got.get("COMPUTER") or single else 1
+            expect = ({"MATH": 100, "ENGLISH": 200} if single else  # 2019-2021 Tier-II: one subject per paper
+                      {"GA": 25, "MATH": 30, "REASONING": 30, "ENGLISH": 45, "COMPUTER": 20} if tier == 2 else
+                      {"GA": 25, "MATH": 25, "REASONING": 25, "ENGLISH": 25})
             if not qs or None in got:
                 log(f"REJECT {f.name}: {len(qs)} questions found (image pages need OCR, or not a Paper-I sheet)")
                 stats["rejected files"] += 1
                 continue
-            short = [s for s in subjects if got.get(s, 0) != expect.get(s)]
+            short = [s for s in (got if single else subjects) if got.get(s, 0) != expect.get(s)]
             if short:
                 log(f"REJECT {f.name}: section counts {dict(got)}")
                 stats["rejected files"] += 1
@@ -258,15 +260,17 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             note = NOTE_SHEET
         else_doc = sheet_doc if note is NOTE_SHEET else None
         sh = f"Shift {shift}" if shift else None
-        if (tier, held, sh) in done:
+        if (tier, held, sh, tuple(sorted(got))) in done:
             log(f"skip (same paper as another file): {f.name}")
             stats["duplicate files"] += 1
             continue
-        done.add((tier, held, sh))
+        done.add((tier, held, sh, tuple(sorted(got))))
         papers.append(f.name)
         roman = "II" if tier == 2 else "I"
-        raw = labels.get((tier, held, sh)) or f"SSC CGL {held.year} Tier-{roman} (Held On: {held.day} {held.strftime('%b')}, {held.year}{' ' + sh if sh else ''})"
-        exam_name = names.get((tier, held, sh)) or f"SSC CGL {held.year} Tier-{roman}"
+        cyc = re.search(r"Combined Graduate Level Examination,?\s*(20\d\d)", text) or re.search(r"CGL[\s_-]*\(?\s*(20\d\d)\s*\)?", f.name)
+        cycle = int(cyc.group(1)) if cyc and int(cyc.group(1)) <= held.year else held.year
+        raw = labels.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman} (Held On: {held.day} {held.strftime('%b')}, {held.year}{' ' + sh if sh else ''})"
+        exam_name = names.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman}"
         pos = Counter()
         for q in qs:
             subj = q["section"]
@@ -281,10 +285,15 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             if not q["key"]:
                 stats["no key (skipped)"] += 1
                 continue
+            if "contains candidate header text" in q["issues"]:
+                stats["candidate text (skipped)"] += 1
+                continue
             full = q["text"] + " " + " ".join(o["text"] for o in q["options"])
             rule = ga_rule(full) if subj == "GA" else None
             if rule and (subj, rule) in slug_id:
                 chap, conf = slug_id[(subj, rule)], 1.0
+            elif not q["text"].strip():  # printed only as a picture: no text to judge the chapter from
+                chap, conf = None, 0.0
             else:
                 chap, conf = knn[subj].predict(full)
             issues = list(q["issues"])
@@ -353,7 +362,7 @@ SECTION_SUBJECT = [
     (re.compile(r"computer", re.I), "COMPUTER"),
 ]
 GREEN = 0x40C64B
-_SKIP = re.compile(r"^(Question ID|Option \d ID|Status|Chosen Option|Section\s*:|https?://|Enroll|For\s*375|Combined Graduate|Roll Number|Candidate Name|Test Center|Test Date|Test Time|Subject)", re.I)
+_SKIP = re.compile(r"^(Question ID|Question Type|Option \d ID|Status|Chosen Option|Section\s*:|https?://|Enroll|For\s*375|Combined Graduate|Roll Number|Candidate Name|Test Center|Test Date|Test Time|Subject)", re.I)
 
 
 def _is_green(color: int) -> bool:
@@ -370,6 +379,8 @@ def parse_sheet(path: Path) -> list[dict]:
     section = None
     cur = None
     mode = None
+    header = False  # inside the candidate block (roll number, name, venue): never kept
+    passage: list[str] | None = None
     for page in doc:
         for b in page.get_text("dict")["blocks"]:
             for l in b.get("lines", []):
@@ -377,6 +388,23 @@ def parse_sheet(path: Path) -> list[dict]:
                 if not spans:
                     continue
                 line = "".join(s["text"] for s in spans).strip()
+                if re.match(r"(Combined Graduate Level Examination|Roll Number|Candidate\b|Venue Name|Exam Date|Exam Time)", line, re.I):
+                    header = True
+                    continue
+                if re.match(r"Page\s*-\s*\d+$", line):
+                    continue
+                if header and not re.match(r"(Section\s*:|Q\.\s?\d+|Comprehension\s*:)", line, re.I):
+                    continue
+                header = False
+                if re.match(r"Comprehension\s*:", line, re.I):
+                    passage = [line.split(":", 1)[1].strip()]
+                    mode = "passage"
+                    continue
+                if re.match(r"SubQuestion No", line, re.I):
+                    continue
+                if mode == "passage" and not re.match(r"Q\.\s?\d+", line):
+                    passage.append(line)
+                    continue
                 m = re.match(r"Section\s*:\s*(.+)", line, re.I)
                 if m or re.fullmatch(r"(Module I{1,2}\s+)?(Mathematical Abilities|Reasoning and General Intelligence|English Language and Comprehension|General Awareness|Computer Knowledge Module|General Intelligence and Reasoning|Quantitative Aptitude|English Comprehension)", line, re.I):
                     name = m.group(1) if m else line
@@ -390,7 +418,9 @@ def parse_sheet(path: Path) -> list[dict]:
                     if cur is not None and "end" not in cur:
                         cur["end"] = (page.number, l["bbox"][1])
                     cur = {"n": int(m.group(1)), "section": section, "stem": [m.group(2)] if m.group(2) else [], "opts": {}, "green": [],
-                           "page": page.number + 1, "geo": (page.number, l["bbox"][0], l["bbox"][1]), "og": {}, "xmax": l["bbox"][2]}
+                           "page": page.number + 1, "geo": (page.number, l["bbox"][0], l["bbox"][1]), "og": {}, "xmax": l["bbox"][2],
+                           "passage": "\n".join(x for x in passage if x) if passage else None}
+                    passage = None
                     out.append(cur)
                     mode = "stem"
                     continue
@@ -398,9 +428,9 @@ def parse_sheet(path: Path) -> list[dict]:
                     continue
                 cur["xmax"] = max(cur["xmax"], l["bbox"][2]) if mode != None else cur["xmax"]
                 if _SKIP.match(line):
-                    if line.lower().startswith("question id") and "end" not in cur:
+                    if line.lower().startswith(("question id", "question type")) and "end" not in cur:
                         cur["end"] = (page.number, l["bbox"][1])
-                    mode = None if line.lower().startswith(("question id", "status", "chosen")) else mode
+                    mode = None if line.lower().startswith(("question id", "question type", "status", "chosen")) else mode
                     continue
                 m = re.match(r"^(?:Ans\b)?\W*([1-4])\.\s?(.*)$", line)
                 if m and (mode in ("opts", "stem") and (mode == "opts" or line.startswith("Ans") or m.group(1) == "1")):
@@ -431,12 +461,17 @@ def parse_sheet(path: Path) -> list[dict]:
             runs.append([])
         runs[-1].append(q)
     order = {4: ["REASONING", "GA", "MATH", "ENGLISH"], 5: ["MATH", "REASONING", "ENGLISH", "GA", "COMPUTER"]}.get(len(runs))
+    # a one-section paper (2019-2021 Tier-II) takes the section its own heading names
+    named = Counter(q["section"] for q in out if q["section"])
+    single = named.most_common(1)[0][0] if named else None
     for i, run in enumerate(runs):
         for q in run:
-            q["section"] = order[i] if order else None
+            q["section"] = order[i] if order else (single if len(runs) == 1 else None)
     res = []
     for q in out:
         text = re.sub(r"\s+", " ", " ".join(q["stem"])).strip()
+        if q.get("passage") and text:
+            text = re.sub(r"[ \t]+", " ", q["passage"]).strip() + "\n\n" + text
         opts = [{"key": k, "text": re.sub(r"\s+", " ", " ".join(q["opts"].get(k, []))).strip()} for k in "1234"]
         issues = []
         if len(q["green"]) != 1:
@@ -445,6 +480,8 @@ def parse_sheet(path: Path) -> list[dict]:
             issues.append("options not found")
         elif any(not o["text"] for o in opts):
             issues.append("option is a figure (not captured)")
+        if re.search(r"Roll Number|Candidate Name|Venue Name|Exam Date|Exam Time", text + " ".join(o["text"] for o in opts), re.I):
+            issues.append("contains candidate header text")
         if not text:
             issues.append("question text empty")
         elif NEEDS_FIGURE.search(text):
@@ -494,22 +531,31 @@ def crop_figures(doc, q: dict) -> tuple[bytes | None, dict[str, bytes]]:
     keys = sorted(g["opts"])
     empty = [k for k in keys if not next(o["text"] for o in q["options"] if o["key"] == k)]
     if empty:
-        # each picture belongs to the option label nearest its vertical centre (same page, right of the label)
-        pics: dict[str, fitz.Rect] = {}
-        for k in keys:
+        # each option owns the band from its label down to the next label (or the end of the question);
+        # its picture is every image in that band right of the label, or else the band itself
+        end = g.get("end")
+        for idx, k in enumerate(keys):
+            if k not in empty:
+                continue
             opg, ox, oy = g["opts"][k]
-            for info in doc[opg].get_image_info():
+            page = doc[opg]
+            nxt = g["opts"][keys[idx + 1]] if idx + 1 < len(keys) else None
+            if nxt and nxt[0] == opg:
+                y1 = nxt[2] - 2
+            elif end and end[0] == opg:
+                y1 = end[1] - 2
+            else:
+                y1 = min(oy + 60, page.rect.height - 60)
+            y0 = oy - 8
+            box = None
+            for info in page.get_image_info():
                 bb = fitz.Rect(info["bbox"])
-                first = g["opts"][keys[0]]
-                if (bb.x0 < ox - 4 or bb.width < 8 or bb.height < 8 or bb.height > 120
-                        or bb.width > doc[opg].rect.width * 0.5 or (opg == first[0] and bb.y0 < first[2] - 12)):
-                    continue
                 cy = (bb.y0 + bb.y1) / 2
-                near = min((kk for kk in keys if g["opts"][kk][0] == opg), key=lambda kk: abs(g["opts"][kk][2] + 5 - cy))
-                if near == k:
-                    pics[k] = pics[k] | bb if k in pics else bb
-        for k in empty:
-            if k in pics:
-                opg = g["opts"][k][0]
-                opts[k] = doc[opg].get_pixmap(matrix=zoom, clip=pics[k] + (-2, -2, 2, 2)).tobytes("png")
+                if bb.x0 < ox - 4 or bb.width < 4 or bb.height < 4 or bb.width > page.rect.width * 0.5 or not (y0 <= cy < y1):
+                    continue
+                box = box | bb if box else bb
+            if box is None:
+                box = fitz.Rect(ox + 1, oy - 3, max(g["xmax"], ox + 200), y1)
+            if box.height > 4:
+                opts[k] = page.get_pixmap(matrix=zoom, clip=box + (-2, -2, 2, 2)).tobytes("png")
     return stem_png, opts
