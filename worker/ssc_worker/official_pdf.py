@@ -18,6 +18,8 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from . import pyp_layouts as pyp
+from .pyp_layouts import crop_bands
 from .textutil import content_hash, norm_for_hash
 
 DEV = re.compile(r"[ऀ-ॿ]")
@@ -25,6 +27,19 @@ MON = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "au
 # order of sections in a CGL Tier-I paper, 25 questions each
 TIER1_SECTIONS = [("REASONING", "R"), ("GA", "G"), ("MATH", "M"), ("ENGLISH", "E")]
 NEEDS_FIGURE = re.compile(r"\b(figure|image|picture|map|graph|diagram|shown below|given below table|following table)\b", re.I)
+
+_ITEM_CODE = re.compile(r"^(only\s+)?(statements?\s+)?([1-4]|[ivx]{1,3}|[IV]{1,3}|[A-D])(\s*(,|and|&)\s*(statements?\s+)?([1-4]|[ivx]{1,3}|[IV]{1,3}|[A-D]))*"
+                        r"(\s+(only|both|are correct|is correct))?\.?$|^([A-Da-d1-4]\s*[-–]\s*([1-5]|[ivx]{1,3}|[A-Da-d])[,;]?\s*)+$", re.I)
+_ITEM_LIST = re.compile(r"(^|\s)(\(?[1-4]\)?[.):]|\(?[ivx]{1,3}\)|[IV]{1,3}\s*[.):\-–]|\(?[A-Da-d][.)]|statement[\s-]*([1-4]|[IV]{1,3}|[A-D])\b)\s*\S", re.I)
+
+_ITEM_WORD = re.compile(r"statement|match|column|list|following|pair|illustration|sequence|arrange", re.I)
+
+
+def missing_items(text: str, options: list[dict]) -> bool:
+    """Options name numbered statements or match codes ('1 and 3 only', 'a-ii, b-iv') that the text does not contain."""
+    coded = sum(bool(_ITEM_CODE.match(o["text"].strip())) for o in options)
+    return coded >= 3 and bool(_ITEM_WORD.search(text)) and not _ITEM_LIST.search(text)
+
 STOP = set(("the of a an and in to is which following was by for as on with from at are its be that this it or who what "
              "statement statements correct incorrect consider regarding only both neither nor true false explanation "
              "assertion reason pairs pair matched correctly given select options option none all these above about "
@@ -102,7 +117,7 @@ def parse_pdf(path: Path) -> list[dict]:
             issues.append("an option is empty")
         if len({o["text"].lower() for o in opts}) < 4:
             issues.append("two options are identical")
-        if NEEDS_FIGURE.search(stem_txt):
+        if NEEDS_FIGURE.search(stem_txt) or missing_items(stem_txt, opts):
             issues.append("may refer to a figure/table not captured")
         out.append({"text": stem_txt, "options": opts, "key": str("ABCD".index(parts[i + 1]) + 1), "issues": issues})
     return out
@@ -171,6 +186,15 @@ NOTE_SHEET = ("Imported from SSC's response sheet for this paper; the answer is 
               "these keys matched the bank's keys on 2,938 of 2,968 questions.")
 
 
+NOTE_TB = ("Imported from a test-series 'Previous Year Paper' PDF of this shift, the same source as the bank's dataset "
+           "questions. Answer key and explanation are that publisher's; for June 2019 its keys matched the bank's on "
+           "1,123 of 1,147 comparable questions (the rest differ only in formatting).")
+NOTE_GU = ("Imported from another publisher's previous-year paper PDF of this shift; answer key and solution are that "
+           "publisher's. Its keys matched the bank's on 54 of 62 comparable questions, the rest differing in formatting.")
+NOTE_QID = ("Imported from SSC's 2017-18 response sheet for this paper; the answer is the option whose text matches "
+            "SSC's printed 'Correct Answer'. Questions SSC marked '[ No Correct Answer ]' were left out.")
+
+
 def _file_meta(f: Path, conn) -> tuple[date, str | None] | None:
     """Exam date and shift from the file name; a name without a year is resolved from the bank (same tier, day, month)."""
     m = re.search(r"(\d{1,2})[\s_-]+([A-Za-z]+),?[\s_-]+(\d{4})(?:\s+Shift\s+(\d))?", f.name)
@@ -219,14 +243,41 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
     stats, flags, papers, batch, done = Counter(), Counter(), [], [], set()
     today = datetime.now(timezone.utc).date().isoformat()
     for f in sorted(folder.glob("*.pdf")):
-        meta = _file_meta(f, conn)
+        text = "\n".join(p.get_text() for p in fitz.open(str(f)))
+        layout = pyp.detect(text)
+        meta = (pyp.header_meta(text) if layout == "tb" else None) or _file_meta(f, conn)
         if not meta:
-            log(f"skip (no date in name, or date not unique in bank): {f.name}")
+            log(f"skip (no date in name or header, or date not unique in bank): {f.name}")
             stats["skipped files"] += 1
             continue
         held, shift = meta
-        text = "\n".join(p.get_text() for p in fitz.open(str(f)))
-        if re.search(r"^Correct Answer\s*:", text, re.M):
+        if layout == "tb":
+            if shift is None:
+                sh_rows = conn.execute('SELECT DISTINCT "examShift" s FROM "Question" WHERE "examTier"=1 AND "examDate"::date=%s '
+                                       'AND "examShift" IS NOT NULL', (held,)).fetchall()
+                shift = sh_rows[0]["s"].split()[-1] if len(sh_rows) == 1 else None
+        if layout in ("tb", "gu"):
+            qs = pyp.parse_tb(f) if layout == "tb" else pyp.parse_gu(f)
+            if len(qs) != 100 or any(q["section"] is None for q in qs):
+                log(f"REJECT {f.name}: {len(qs)} questions, expected 100 in four sections")
+                stats["rejected files"] += 1
+                continue
+            for q in qs:
+                q["n"] = (q["n"] - 1) % 25 + 1
+            tier, note, got = 1, NOTE_TB if layout == "tb" else NOTE_GU, Counter(q["section"] for q in qs)
+            sheet_doc = None
+        elif layout == "qid":
+            qs = pyp.parse_qid(f)
+            subj_name = "MATH" if re.search(r"quant|math", f.name, re.I) else "ENGLISH" if re.search(r"english", f.name, re.I) else None
+            if not subj_name or len(qs) != {"MATH": 100, "ENGLISH": 200}[subj_name]:
+                log(f"REJECT {f.name}: {len(qs)} questions for {subj_name}")
+                stats["rejected files"] += 1
+                continue
+            for q in qs:
+                q["section"] = subj_name
+            tier, note, got = 2, NOTE_QID, Counter({subj_name: len(qs)})
+            sheet_doc = fitz.open(str(f))
+        elif re.search(r"^Correct Answer\s*:", text, re.M):
             if "official paper" not in f.name.lower():
                 log(f"skip (recreated paper, not an Official Paper file): {f.name}")
                 stats["skipped files"] += 1
@@ -239,6 +290,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             for i, q in enumerate(qs):
                 q["section"], q["n"] = TIER1_SECTIONS[i // 25][0], i % 25 + 1
             tier, note, got = 1, NOTE_BILINGUAL, Counter(q["section"] for q in qs)
+            sheet_doc = None
         else:
             qs = parse_sheet(f)
             sheet_doc = fitz.open(str(f))
@@ -258,7 +310,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                 stats["rejected files"] += 1
                 continue
             note = NOTE_SHEET
-        else_doc = sheet_doc if note is NOTE_SHEET else None
+        else_doc = sheet_doc
         sh = f"Shift {shift}" if shift else None
         if (tier, held, sh, tuple(sorted(got))) in done:
             log(f"skip (same paper as another file): {f.name}")
@@ -269,6 +321,8 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
         roman = "II" if tier == 2 else "I"
         cyc = re.search(r"Combined Graduate Level Examination,?\s*(20\d\d)", text) or re.search(r"CGL[\s_-]*\(?\s*(20\d\d)\s*\)?", f.name)
         cycle = int(cyc.group(1)) if cyc and int(cyc.group(1)) <= held.year else held.year
+        if layout == "qid":
+            cycle = held.year - 1  # the 2017 cycle's Tier-II was held in Feb-Mar 2018
         raw = labels.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman} (Held On: {held.day} {held.strftime('%b')}, {held.year}{' ' + sh if sh else ''})"
         exam_name = names.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman}"
         pos = Counter()
@@ -277,7 +331,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             pos[subj] += 1
             if subj not in subjects:
                 continue
-            n = q.get("n") if tier == 1 and note is NOTE_BILINGUAL else pos[subj]
+            n = q.get("n") if tier == 1 and note in (NOTE_BILINGUAL, NOTE_TB, NOTE_GU) else pos[subj]
             code = f"CGL{tier}-{held:%Y%m%d}{'-S' + shift if shift else ''}-{LETTER[subj]}{n:02d}"
             if code in existing:
                 stats["already in bank"] += 1
@@ -292,14 +346,17 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             rule = ga_rule(full) if subj == "GA" else None
             if rule and (subj, rule) in slug_id:
                 chap, conf = slug_id[(subj, rule)], 1.0
-            elif not q["text"].strip():  # printed only as a picture: no text to judge the chapter from
+            elif not q["text"].strip() or (layout == "qid" and subj == "MATH"):  # judged by hand from the picture
                 chap, conf = None, 0.0
             else:
                 chap, conf = knn[subj].predict(full)
             issues = list(q["issues"])
             text, options, has_fig = q["text"], [dict(o) for o in q["options"]], False
-            if else_doc is not None and issues:
-                stem_png, opt_png = crop_figures(else_doc, q)
+            picture_only = layout == "qid" and subj == "MATH"  # formulas lose superscripts in this text layer
+            if picture_only:
+                text, options = "", [{"key": o["key"], "text": ""} for o in options]
+            if else_doc is not None and (issues or picture_only):
+                stem_png, opt_png = crop_bands(else_doc, q) if layout == "qid" else crop_figures(else_doc, q)
                 base = f"ext/cgl-pdf/{code}"
                 if stem_png:
                     if store:
@@ -314,7 +371,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                         has_fig = True
                 fixed = {"question text empty", "may refer to a figure/table not captured"} if stem_png else set()
                 if all(o["text"] for o in options):
-                    fixed.add("option is a figure (not captured)")
+                    fixed |= {"option is a figure (not captured)", "two options are identical"} if picture_only else {"option is a figure (not captured)"}
                 issues = [x for x in issues if x not in fixed]
                 if has_fig:
                     stats["figures cropped"] += 1
@@ -326,7 +383,8 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                 text=text, options=options, key=q["key"], has_fig=has_fig, raw=raw, name=exam_name, date=held,
                 year=held.year, shift=sh, tier=tier, text_status="NEEDS_REVIEW" if issues else "EXTRACTED",
                 review="; ".join(issues + (["question or options shown as pictures cropped from the PDF"] if has_fig else [])) or None,
-                ref={"title": f"{f.name} · {subj} Q{n}", "checkedAt": today, "note": note}))
+                ref={"title": f"{f.name} · {subj} Q{n}", "checkedAt": today, "note": note},
+                solution=q.get("solution")))
     log(f"{len(papers)} papers parsed, {len(batch)} new questions; " + ", ".join(f"{k}={v}" for k, v in stats.items()))
     if flags:
         log("flags: " + ", ".join(f"{k}={v}" for k, v in flags.most_common()))
@@ -335,17 +393,17 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
     ts = now()
     rows = [(b["id"], b["code"], b["subject"], "pdf:official-paper", b["number"], b["chapter"], b["text"], jdump(b["options"]),
              b["key"], b["raw"], b["name"], b["date"], b["year"], b["shift"], b["text_status"], b["text_status"],
-             "EXTERNAL", "MISSING", "EXTRACTED", b["review"], jdump([b["ref"]]),
+             "EXTERNAL", "EXTERNAL" if b.get("solution") else "MISSING", "EXTRACTED", b["review"], jdump([b["ref"]]),
              content_hash(b["text"], [o["text"] for o in b["options"]]), norm_for_hash(b["text"])[:2000], b["tier"],
-             b.get("has_fig", False), ts)
+             b.get("has_fig", False), b.get("solution"), "external" if b.get("solution") else None, ts)
             for b in batch]
     with conn.cursor() as cur:
         cur.executemany(
             '''INSERT INTO "Question"(id, code, "subjectId", "sourceSection", "bookNumber", "chapterId", text, options,
                  "correctKey", "examRaw", "examName", "examDate", "examYear", "examShift", "textStatus", "optionsStatus",
                  "answerStatus", "solutionStatus", "sourceStatus", "reviewNote", "externalRefs", "contentHash", "normText",
-                 "examTier", "hasDiagram", "updatedAt")
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s)
+                 "examTier", "hasDiagram", solution, "solutionOrigin", "updatedAt")
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT (code) DO NOTHING''', rows)
     conn.commit()
     log(f"inserted {len(rows)} questions")
@@ -484,7 +542,7 @@ def parse_sheet(path: Path) -> list[dict]:
             issues.append("contains candidate header text")
         if not text:
             issues.append("question text empty")
-        elif NEEDS_FIGURE.search(text):
+        elif NEEDS_FIGURE.search(text) or missing_items(text, opts):
             issues.append("may refer to a figure/table not captured")
         res.append({"n": q["n"], "section": q["section"], "text": text, "options": opts,
                     "key": q["green"][0] if len(q["green"]) == 1 else None, "issues": issues, "page": q["page"],
@@ -510,6 +568,25 @@ def _region(doc, pg: int, x0: float, y0: float, y1: float, xmax: float):
     return r
 
 
+def _stack_png(pngs: list[bytes]) -> bytes:
+    """Stack PNG pieces top to bottom into one PNG."""
+    import io
+
+    from PIL import Image
+
+    if len(pngs) == 1:
+        return pngs[0]
+    ims = [Image.open(io.BytesIO(p)).convert("RGB") for p in pngs]
+    out = Image.new("RGB", (max(i.width for i in ims), sum(i.height for i in ims)), "white")
+    y = 0
+    for i in ims:
+        out.paste(i, (0, y))
+        y += i.height
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def crop_figures(doc, q: dict) -> tuple[bytes | None, dict[str, bytes]]:
     """PNG of the question area (question number to 'Ans') and of any option given as a picture.
 
@@ -524,9 +601,25 @@ def crop_figures(doc, q: dict) -> tuple[bytes | None, dict[str, bytes]]:
     if want_stem:
         end = g["stem_end"]
         y1 = end[1] - 1 if end and end[0] == pg else doc[pg].rect.height - 60
-        r = _region(doc, pg, qx - 2, qy - 2, y1, max(g["xmax"], qx + 300) + 4)
+        xmax = max(g["xmax"], qx + 300) + 4
+        pieces = []
+        if end and end[0] > pg:  # trim the first part to its own content
+            from .pyp_layouts import _content_span
+            sp = _content_span(doc[pg], qy - 2, y1)
+            y1 = min(y1, sp[1] + 3) if sp else y1
+        r = _region(doc, pg, qx - 2, qy - 2, y1, xmax)
         if r.height > 6:
-            stem_png = doc[pg].get_pixmap(matrix=zoom, clip=r).tobytes("png")
+            pieces.append(doc[pg].get_pixmap(matrix=zoom, clip=r).tobytes("png"))
+        if end and end[0] > pg:  # the question runs on to the next page(s): add those parts too
+            from .pyp_layouts import _content_span
+            for p2 in range(pg + 1, end[0] + 1):
+                ye = end[1] - 1 if p2 == end[0] else doc[p2].rect.height - 60
+                span = _content_span(doc[p2], 120, ye)  # below the page banner
+                if span:
+                    r2 = _region(doc, p2, qx - 2, span[0] - 2, min(span[1] + 2, ye), xmax)
+                    if r2.height > 6:
+                        pieces.append(doc[p2].get_pixmap(matrix=zoom, clip=r2).tobytes("png"))
+        stem_png = _stack_png(pieces) if pieces else None
     opts = {}
     keys = sorted(g["opts"])
     empty = [k for k in keys if not next(o["text"] for o in q["options"] if o["key"] == k)]
