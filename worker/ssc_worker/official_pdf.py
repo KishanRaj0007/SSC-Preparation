@@ -191,6 +191,9 @@ NOTE_TB = ("Imported from a test-series 'Previous Year Paper' PDF of this shift,
            "1,123 of 1,147 comparable questions (the rest differ only in formatting).")
 NOTE_GU = ("Imported from another publisher's previous-year paper PDF of this shift; answer key and solution are that "
            "publisher's. Its keys matched the bank's on 54 of 62 comparable questions, the rest differing in formatting.")
+NOTE_QID1 = ("Imported from SSC's 2016-17 response sheet for this shift, as compiled in a test-series PDF; the answer is "
+             "the option whose text (or picture) matches SSC's printed 'Correct Answer'. Questions SSC marked 'No Correct "
+             "Answer' were left out.")
 NOTE_QID = ("Imported from SSC's 2017-18 response sheet for this paper; the answer is the option whose text matches "
             "SSC's printed 'Correct Answer'. Questions SSC marked '[ No Correct Answer ]' were left out.")
 
@@ -266,6 +269,17 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                 q["n"] = (q["n"] - 1) % 25 + 1
             tier, note, got = 1, NOTE_TB if layout == "tb" else NOTE_GU, Counter(q["section"] for q in qs)
             sheet_doc = None
+        elif layout == "qid" and re.search(r"shift", f.name, re.I):  # 2016-17 Tier-I: four sections, numbered by QID
+            qs = pyp.parse_qid(f)
+            for q in qs:
+                p_ = (q["qid"] - 1) % 100
+                q["section"], q["n"] = TIER1_SECTIONS[p_ // 25][0], p_ % 25 + 1
+            if len(qs) < 90 or len({(q["section"], q["n"]) for q in qs}) != len(qs):
+                log(f"REJECT {f.name}: {len(qs)} questions")
+                stats["rejected files"] += 1
+                continue
+            tier, note, got = 1, NOTE_QID1, Counter(q["section"] for q in qs)
+            sheet_doc = fitz.open(str(f))
         elif layout == "qid":
             qs = pyp.parse_qid(f)
             subj_name = "MATH" if re.search(r"quant|math", f.name, re.I) else "ENGLISH" if re.search(r"english", f.name, re.I) else None
@@ -321,8 +335,8 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
         roman = "II" if tier == 2 else "I"
         cyc = re.search(r"Combined Graduate Level Examination,?\s*(20\d\d)", text) or re.search(r"CGL[\s_-]*\(?\s*(20\d\d)\s*\)?", f.name)
         cycle = int(cyc.group(1)) if cyc and int(cyc.group(1)) <= held.year else held.year
-        if layout == "qid":
-            cycle = held.year - 1  # the 2017 cycle's Tier-II was held in Feb-Mar 2018
+        if layout == "qid" and tier == 2:
+            cycle = held.year - 1 if held.month <= 6 else held.year  # e.g. the 2017 cycle's Tier-II was held in Feb-Mar 2018
         raw = labels.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman} (Held On: {held.day} {held.strftime('%b')}, {held.year}{' ' + sh if sh else ''})"
         exam_name = names.get((tier, held, sh)) or f"SSC CGL {cycle} Tier-{roman}"
         pos = Counter()
@@ -331,7 +345,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             pos[subj] += 1
             if subj not in subjects:
                 continue
-            n = q.get("n") if tier == 1 and note in (NOTE_BILINGUAL, NOTE_TB, NOTE_GU) else pos[subj]
+            n = q.get("n") if tier == 1 and note in (NOTE_BILINGUAL, NOTE_TB, NOTE_GU, NOTE_QID1) else pos[subj]
             code = f"CGL{tier}-{held:%Y%m%d}{'-S' + shift if shift else ''}-{LETTER[subj]}{n:02d}"
             if code in existing:
                 stats["already in bank"] += 1
@@ -346,7 +360,7 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
             rule = ga_rule(full) if subj == "GA" else None
             if rule and (subj, rule) in slug_id:
                 chap, conf = slug_id[(subj, rule)], 1.0
-            elif not q["text"].strip() or (layout == "qid" and subj == "MATH"):  # judged by hand from the picture
+            elif not q["text"].strip():  # judged by hand from the picture
                 chap, conf = None, 0.0
             else:
                 chap, conf = knn[subj].predict(full)
@@ -384,7 +398,8 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
                 year=held.year, shift=sh, tier=tier, text_status="NEEDS_REVIEW" if issues else "EXTRACTED",
                 review="; ".join(issues + (["question or options shown as pictures cropped from the PDF"] if has_fig else [])) or None,
                 ref={"title": f"{f.name} · {subj} Q{n}", "checkedAt": today, "note": note},
-                solution=q.get("solution")))
+                solution=q.get("solution"),
+                hidden=(q["text"] + "\n" + "\n".join(o["text"] for o in q["options"])) if picture_only else None))
     log(f"{len(papers)} papers parsed, {len(batch)} new questions; " + ", ".join(f"{k}={v}" for k, v in stats.items()))
     if flags:
         log("flags: " + ", ".join(f"{k}={v}" for k, v in flags.most_common()))
@@ -394,7 +409,8 @@ def run_import(conn, folder: Path, subjects: list[str], log, dry_run: bool = Fal
     rows = [(b["id"], b["code"], b["subject"], "pdf:official-paper", b["number"], b["chapter"], b["text"], jdump(b["options"]),
              b["key"], b["raw"], b["name"], b["date"], b["year"], b["shift"], b["text_status"], b["text_status"],
              "EXTERNAL", "EXTERNAL" if b.get("solution") else "MISSING", "EXTRACTED", b["review"], jdump([b["ref"]]),
-             content_hash(b["text"], [o["text"] for o in b["options"]]), norm_for_hash(b["text"])[:2000], b["tier"],
+             content_hash(b["hidden"] or b["text"], [o["text"] for o in b["options"]]),
+             (b["hidden"] or norm_for_hash(b["text"]))[:2000], b["tier"],
              b.get("has_fig", False), b.get("solution"), "external" if b.get("solution") else None, ts)
             for b in batch]
     with conn.cursor() as cur:

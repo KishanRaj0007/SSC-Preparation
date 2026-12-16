@@ -11,6 +11,7 @@ and ``bands`` (page/y ranges of the stem and each option, for cropping the quest
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -23,7 +24,7 @@ NEEDS_FIGURE = re.compile(r"\b(figure|diagram|graph|chart|table|pie|histogram|ve
 
 
 def detect(text: str) -> str | None:
-    if re.search(r"QID\s*:\s*\d+\s*-", text):
+    if re.search(r"QID\s*:\s*\d+\s*-", text) or (re.search(r"^Question\s*\d+\s*\.", text, re.M) and "Correct Answer" in text):
         return "qid"
     if re.search(r"^\d+\.\s*Answer:\s*[a-d]\b", text, re.M):
         return "tb"
@@ -221,7 +222,7 @@ def parse_qid(path: Path) -> list[dict]:
     lines = [l for l in _lines(doc) if not _FURNITURE.match(l[3]) and not re.match(r"^(SSC CGL|Previous Year Paper|Tier II)", l[3])]
     out, cur, mode = [], None, None
     for pg, y, x, t in lines:
-        m = re.match(r"^QID\s*:\s*(\d+)\s*-\s*(.*)$", t)
+        m = re.match(r"^QID\s*:\s*(\d+)\s*-\s*(.*)$", t) or re.match(r"^Question\s*(\d+)\s*\.\s*(.*)$", t)
         if m:
             cur = {"qid": int(m.group(1)), "stem": [m.group(2)] if m.group(2).strip() else [], "opts": {}, "correct": None,
                    "bands": {"q": (pg, y), "opts": {}}, "x": x}
@@ -241,6 +242,7 @@ def parse_qid(path: Path) -> list[dict]:
             mode = "correct"
             continue
         if re.match(r"^Candidate Answer\s*:", t):
+            cur["bands"]["cand"] = (pg, y)
             mode = None
             continue
         m = re.match(r"^([1-4])\)\s*(.*)$", t)
@@ -257,18 +259,76 @@ def parse_qid(path: Path) -> list[dict]:
         elif mode == "correct" and cur["correct"] is not None:
             cur["correct"] += " " + t
     res = []
-    norm = lambda s: re.sub(r"\s+", "", _clean(s or "")).lower()  # noqa: E731
+    exact = lambda s: re.sub(r"\s+", "", _clean(s or ""))  # noqa: E731
+    norm = lambda s: exact(s).lower()  # noqa: E731
+    digests = _image_digests(doc)
+    common = {d for d, n in Counter(d for v in digests.values() for d, _ in v).items() if n > 3}  # watermarks, logos
+    spaced = lambda s: re.sub(r"\s+", " ", _clean(s or "")).strip()  # noqa: E731
     for i, q in enumerate(out):
-        options = [{"key": k, "text": _clean(" ".join(q["opts"].get(k, [])))} for k in "1234"]
-        text = _clean(" ".join(q["stem"]))
-        hits = [o["key"] for o in options if norm(o["text"]) and norm(o["text"]) == norm(q["correct"])]
+        options = [{"key": k, "text": _cut_ad(_clean(" ".join(q["opts"].get(k, []))))} for k in "1234"]
+        text = _cut_ad(_clean(" ".join(q["stem"])))
+        corr = _cut_ad(q["correct"] or "")
+        hits = [o["key"] for o in options if spaced(o["text"]) and spaced(o["text"]) == spaced(corr)]
+        if len(hits) != 1:
+            hits = [o["key"] for o in options if exact(o["text"]) and exact(o["text"]) == exact(corr)]
+        if len(hits) != 1:
+            hits = [o["key"] for o in options if norm(o["text"]) and norm(o["text"]) == norm(corr)]
+        if len(hits) != 1 and len(norm(corr)) > 2 and "nocorrectanswer" not in norm(corr):
+            hits = [o["key"] for o in options if len(norm(o["text"])) >= 3 and norm(corr).startswith(norm(o["text"]))]
+        if len(hits) != 1 and "nocorrectanswer" not in norm(corr):
+            hits = _image_answer(q["bands"], digests, common)
         issues = _issues(text, options)
+        if "nocorrectanswer" in norm(corr):
+            issues.append("SSC gave no correct answer")
         if len(hits) != 1:
             issues.append("correct answer text does not match exactly one option")
-        res.append({"n": i + 1, "qid": q["qid"], "section": None, "text": text, "options": options,
+        res.append({"n": i + 1, "qid": q["qid"], "section": None, "text": text, "options": options, "correct": q["correct"],
                     "key": hits[0] if len(hits) == 1 else None, "issues": issues, "solution": None,
                     "bands": q["bands"], "x": q["x"]})
     return res
+
+
+_AD = re.compile(r"\s*\b(READ THEIR STORIES|MEET THE ACHIEVERS|THEY DID IT\.|ENROLL NOW|[A-Z]{3,} [A-Z]{3,} AIR \d+ SSC)\b.*$", re.S)
+
+
+def _cut_ad(s: str) -> str:
+    """Testbook's advert pages sometimes run into the text before them."""
+    return _AD.sub("", s).strip()
+
+
+def _image_digests(doc) -> dict[int, list[tuple[str, float]]]:
+    """Per page: (image digest, vertical centre) of every embedded picture."""
+    out = {}
+    for pg in range(doc.page_count):
+        out[pg] = [(info["digest"].hex(), (info["bbox"][1] + info["bbox"][3]) / 2)
+                   for info in doc[pg].get_image_info(hashes=True) if info.get("digest") and info["width"] > 8]
+    return out
+
+
+def _in_band(digests, start, end, common) -> set[str]:
+    found = set()
+    for pg in range(start[0], end[0] + 1):
+        y0 = start[1] - 4 if pg == start[0] else 0
+        y1 = end[1] - 1 if pg == end[0] else 1e9
+        found |= {d for d, cy in digests.get(pg, []) if y0 <= cy < y1 and d not in common}
+    return found
+
+
+def _image_answer(bands, digests, common) -> list[str]:
+    """When 'Correct Answer' is a picture: the option whose picture is the same embedded image."""
+    if "end" not in bands or len(bands["opts"]) != 4:
+        return []
+    ans_end = bands.get("cand") or (bands["end"][0], bands["end"][1] + 140)
+    ans = _in_band(digests, bands["end"], ans_end, common)
+    if not ans:
+        return []
+    keys = sorted(bands["opts"])
+    hits = []
+    for i, k in enumerate(keys):
+        nxt = bands["opts"][keys[i + 1]] if i + 1 < len(keys) else bands["end"]
+        if _in_band(digests, bands["opts"][k], nxt, common) & ans:
+            hits.append(k)
+    return hits
 
 
 _CROP_SKIP = re.compile(r"^(https?://|Page\s*-?\s*\d+$|\d{1,2}/\d{1,2}/\d{4}$|Staff Selection Commi|Options\s*:|"

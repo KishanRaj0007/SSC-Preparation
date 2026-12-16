@@ -107,7 +107,8 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
     years: f0.years?.length ? f0.years : f0.year ? [f0.year] : undefined,
   };
   const AND: Prisma.QuestionWhereInput[] = [];
-  if (!f.includeDuplicates) AND.push({ duplicateOfId: null });
+  // a paper is shown whole: a question SSC repeated from another paper still belongs to this one
+  if (!f.includeDuplicates && !f.paper) AND.push({ duplicateOfId: null });
   if (f.subjects?.length) AND.push({ subject: { code: { in: f.subjects } } });
   if (f.chapterIds?.length) AND.push({ chapterId: { in: f.chapterIds } });
   if (f.topicId) AND.push({ topicId: f.topicId });
