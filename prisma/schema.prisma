@@ -403,7 +403,7 @@ model QuestionPattern {
   patternId  String
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   pattern    Pattern  @relation(fields: [patternId], references: [id], onDelete: Cascade)
-  origin     String   @default("rule") // rule | manual | ai
+  origin     String   @default("rule") // rule | manual | ai | model (GA topic model)
   confidence Float    @default(1)
 
   @@id([questionId, patternId])

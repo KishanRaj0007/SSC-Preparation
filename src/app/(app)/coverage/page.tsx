@@ -1,123 +1,206 @@
 import { Play } from "lucide-react";
+import Form from "next/form";
 import Link from "next/link";
-import { Bar, Card, Empty, HowTo, PageHeader, Stat, cx, pct } from "@/components/ui";
+import { MultiSelect } from "@/components/multi-select";
+import { Bar, Card, Empty, HowTo, PageHeader, Stat, SUBJECT_SHORT, SubjectDot, cx, pct } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { COVERAGE_LEVELS, type CoverageRow, type CoverageStatus, subPatternCoverage } from "@/lib/coverage";
+import { BASIS_LABEL, type Basis, type CoverageRow, type CoverageStatus, DEFAULT_BASIS, LEVELS, coverageStatus, onBasis, subPatternCoverage } from "@/lib/coverage";
 
 export const metadata = { title: "Pattern coverage" };
 
-const STATUS: Record<CoverageStatus, { label: string; chip: string }> = {
-  red: { label: `Gap · < ${COVERAGE_LEVELS.amber} Tier-II`, chip: "chip-red" },
-  amber: { label: `Thin · ${COVERAGE_LEVELS.amber}–${COVERAGE_LEVELS.green - 1} Tier-II`, chip: "chip-yellow" },
-  green: { label: `Good · ${COVERAGE_LEVELS.green}+ Tier-II`, chip: "chip-green" },
-};
-const FILTERS: [string, string][] = [["", "All"], ["red", "Gaps"], ["amber", "Thin"], ["green", "Good"], ["empty", "No PYQs at all"], ["todo", "Tier-II not finished"]];
+const CHIP: Record<CoverageStatus, [string, string]> = { green: ["Good", "chip-green"], amber: ["Thin", "chip-yellow"], red: ["Gap", "chip-red"] };
+const PROGRESS: [string, string][] = [["", "Any progress"], ["new", "Not started"], ["doing", "Started, not finished"], ["left", "Something left to attempt"], ["done", "Finished"], ["weak", "Weak: under 60% right"]];
+const SORTS: [string, string][] = [["", "Syllabus order"], ["most", "Most asked first"], ["least", "Fewest PYQs first"], ["left", "Most left to attempt"], ["weak", "Lowest accuracy first"], ["latest", "Asked most recently"], ["name", "Name A–Z"]];
 
-function practiseHref(r: CoverageRow, tier2: boolean) {
-  const left = tier2 ? r.attempted2 < r.tier2 : r.attempted < r.total;
-  const qs = new URLSearchParams({ mode: "pattern", pattern: r.id, limit: "all", sort: "newest", back: "/coverage", status: left ? "unattempted" : "" });
-  if (tier2) qs.set("tier", "2");
-  return `/practice/start?${qs}`;
-}
+type SP = Record<string, string | string[] | undefined>;
+const list = (v: string | string[] | undefined) => ([] as string[]).concat(v ?? []).filter(Boolean);
+const year = (v: string | string[] | undefined) => { const n = Number(list(v)[0]); return Number.isInteger(n) && n > 1900 ? n : undefined; };
 
-export default async function CoveragePage({ searchParams }: { searchParams: Promise<{ show?: string; chapter?: string; empty?: string }> }) {
+export default async function CoveragePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
-  const { show = "", chapter, empty } = await searchParams;
-  const all = await subPatternCoverage(user.id);
-  const keep = (r: CoverageRow) =>
-    (!chapter || r.chapterId === chapter) &&
-    (show === "" ? true : show === "empty" ? r.total === 0 : show === "todo" ? r.attempted2 < r.tier2 : r.status === show);
-  const rows = all.filter(keep);
-  const chapters = new Map<string, { name: string; rows: CoverageRow[] }>();
-  for (const r of all) if (!chapters.has(r.chapterId)) chapters.set(r.chapterId, { name: r.chapter, rows: [] });
-  for (const r of rows) chapters.get(r.chapterId)!.rows.push(r);
+  const sp = await searchParams;
+  const one = (k: string) => list(sp[k])[0] ?? "";
+  const subject = one("subject") in SUBJECT_SHORT ? one("subject") : "MATH";
+  const basis: Basis = one("basis") in BASIS_LABEL ? (one("basis") as Basis) : DEFAULT_BASIS[subject];
+  const from = year(sp.from), to = year(sp.to);
+  const known = (k: string, allowed: string[]) => (allowed.includes(one(k)) ? one(k) : "");
+  const show = known("show", ["red", "amber", "green", "empty"]), q = one("q").trim();
+  const progress = known("progress", PROGRESS.map(([v]) => v)), sort = known("sort", SORTS.map(([v]) => v));
+  const chapterIds = list(sp.chapter);
 
-  const count = (s: CoverageStatus) => all.filter((r) => r.status === s).length;
-  const t2 = all.reduce((a, r) => a + r.tier2, 0), t2Done = all.reduce((a, r) => a + r.attempted2, 0);
-  const href = (p: { show?: string; chapter?: string }) => {
-    const qs = new URLSearchParams();
-    const s = p.show ?? show, c = "chapter" in p ? p.chapter : chapter;
-    if (s) qs.set("show", s);
-    if (c) qs.set("chapter", c);
-    return `/coverage${qs.size ? `?${qs}` : ""}`;
+  const every = await subPatternCoverage(user.id, { from, to });
+  const all = every.filter((r) => r.subject === subject);
+  const level = LEVELS[basis];
+  const statusOf = (r: CoverageRow) => coverageStatus(onBasis(r, basis)[0], basis);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  // everything but the status chips, so that each chip can show its own count
+  const scoped = all.filter((r) => {
+    const [count, done] = onBasis(r, basis);
+    return (!chapterIds.length || chapterIds.includes(r.chapterId))
+      && words.every((w) => `${r.name} ${r.parent ?? ""} ${r.chapter}`.toLowerCase().includes(w))
+      && (progress === "new" ? count > 0 && done === 0 : progress === "doing" ? done > 0 && done < count : progress === "left" ? done < count
+        : progress === "done" ? count > 0 && done >= count : progress === "weak" ? r.accuracy !== null && r.accuracy < 0.6 : true);
+  });
+  const inStatus = (r: CoverageRow, s: string) => (s === "" ? true : s === "empty" ? onBasis(r, basis)[0] === 0 : statusOf(r) === s);
+  const rows = scoped.filter((r) => inStatus(r, show));
+  const left = (r: CoverageRow) => { const [c, d] = onBasis(r, basis); return c - d; };
+  const by: Record<string, (a: CoverageRow, b: CoverageRow) => number> = {
+    most: (a, b) => onBasis(b, basis)[0] - onBasis(a, basis)[0], least: (a, b) => onBasis(a, basis)[0] - onBasis(b, basis)[0],
+    left: (a, b) => left(b) - left(a), weak: (a, b) => (a.accuracy ?? 2) - (b.accuracy ?? 2),
+    latest: (a, b) => (b.latest ?? 0) - (a.latest ?? 0) || onBasis(b, basis)[0] - onBasis(a, basis)[0], name: (a, b) => a.name.localeCompare(b.name),
   };
 
+  const chapters = new Map<string, { name: string; all: CoverageRow[]; rows: CoverageRow[] }>();
+  for (const r of all) {
+    if (!chapters.has(r.chapterId)) chapters.set(r.chapterId, { name: r.chapter, all: [], rows: [] });
+    chapters.get(r.chapterId)!.all.push(r);
+  }
+  for (const r of rows) chapters.get(r.chapterId)!.rows.push(r);
+
+  const total = scoped.reduce((a, r) => a + onBasis(r, basis)[0], 0), done = scoped.reduce((a, r) => a + onBasis(r, basis)[1], 0);
+  const count = (s: string) => scoped.filter((r) => inStatus(r, s)).length;
+  const current: Record<string, string | string[]> = {
+    subject, basis: one("basis") in BASIS_LABEL ? basis : "", show, progress, sort, q, from: from ? String(from) : "", to: to ? String(to) : "", chapter: chapterIds,
+  };
+  const href = (patch: Record<string, string>) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...current, ...patch })) for (const x of list(v)) qs.append(k, x);
+    return `/coverage${qs.size ? `?${qs}` : ""}`;
+  };
+  const filtered = Boolean(show || progress || q || from || to || chapterIds.length || sort || current.basis);
+  const practise = (r: CoverageRow, b: Basis) => {
+    const [c, d] = onBasis(r, b);
+    const qs = new URLSearchParams({ mode: "pattern", pattern: r.id, limit: "all", sort: "newest", back: href({}), status: d < c ? "unattempted" : "" });
+    if (b !== "all") qs.set("tier", b);
+    if (from) qs.set("yearFrom", String(from));
+    if (to) qs.set("yearTo", String(to));
+    return `/practice/start?${qs}`;
+  };
+  const unit = `${BASIS_LABEL[basis] === "All exams" ? "" : `${BASIS_LABEL[basis]} `}PYQs`;
+  const span = from || to ? ` · ${from ?? "start"}–${to ?? "now"}` : "";
+  const table = (rs: CoverageRow[], withChapter: boolean) => <CoverageTable rows={rs} basis={basis} withChapter={withChapter} practise={practise} />;
+
   return (
-    <div className="space-y-6">
-      <PageHeader kicker="Maths · pattern intelligence" title="Pattern coverage"
-        subtitle="Every Maths PYQ belongs to exactly one detailed sub-pattern. This page shows, for each sub-pattern, how many unique Tier-I and Tier-II PYQs the bank holds and how many you have practised — so a pattern you have never seen cannot hide." />
+    <div className="space-y-5">
+      <PageHeader kicker={`${SUBJECT_SHORT[subject]} · pattern intelligence`} title="Pattern coverage"
+        subtitle="Every PYQ belongs to exactly one detailed sub-pattern. See how many unique PYQs the bank holds for each, how recent they are and how many you have practised, so a type you have never seen cannot hide." />
       <HowTo items={[
-        `Status is judged on Tier-II PYQs, because ASO merit comes from Tier-II: Gap = fewer than ${COVERAGE_LEVELS.amber}, Thin = ${COVERAGE_LEVELS.amber}–${COVERAGE_LEVELS.green - 1}, Good = ${COVERAGE_LEVELS.green} or more. Near-duplicate questions are counted once.`,
-        "“Tier-II” practises only that sub-pattern's Tier-II PYQs; “All” uses every tier. Both start with questions you have not attempted yet, newest first.",
-        "A red row means the bank is short of past Tier-II questions for that type. Fill it by uploading official Tier-II papers in the PDF Library — the site never invents questions. Until then, practise it from a standard book.",
-        "Sub-patterns come from keyword rules, so a few questions can sit in a neighbouring sub-pattern; each sub-pattern's page lists its questions.",
+        `Pick a subject. Status compares the number of unique PYQs with a fixed bar: on Tier-II, Gap is under ${LEVELS["2"].amber}, Thin ${LEVELS["2"].amber}–${LEVELS["2"].green - 1}, Good ${LEVELS["2"].green}+; on Tier-I or all exams, Gap is under ${LEVELS.all.amber}, Thin ${LEVELS.all.amber}–${LEVELS.all.green - 1}, Good ${LEVELS.all.green}+. Near-duplicates are counted once.`,
+        "Maths, English and Computer are judged on Tier-II, because ASO merit comes from Tier-II. The bank has few Tier-II papers for Reasoning and GA, so those two are judged on all exams. “Judge on” changes this.",
+        "All filters work together, and the practise buttons obey the year range too. They start with questions you have not attempted yet, newest first.",
+        "A gap means the bank is short of past questions of that type, not that SSC never asks it. Fill it with official papers in the PDF Library or practise it from a standard book: the site never invents questions.",
+        "Sub-patterns are assigned from each question's wording and answer, so a small share sit in a neighbouring one (GA has the most). Open a sub-pattern to see its questions.",
       ]} />
 
-      {empty && <div className="card-flat border-l-4 border-l-warn px-4 py-3 text-sm">No questions are left for that choice: you have attempted them all, or the bank has none of that tier. Use “All” on the row to re-attempt.</div>}
+      {one("empty") && <div className="card-flat border-l-4 border-l-warn px-4 py-3 text-sm">No questions are left for that choice: you have attempted them all, or the bank has none that can be answered. Use another button on the row to re-attempt.</div>}
+
+      <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Subject">
+        {Object.entries(SUBJECT_SHORT).map(([code, name]) => {
+          const mine = every.filter((r) => r.subject === code), b = one("basis") in BASIS_LABEL ? basis : DEFAULT_BASIS[code];
+          const good = mine.filter((r) => coverageStatus(onBasis(r, b)[0], b) === "green").length;
+          return (
+            <Link key={code} href={`/coverage?${new URLSearchParams({ subject: code, ...(current.basis ? { basis } : {}), ...(from ? { from: String(from) } : {}), ...(to ? { to: String(to) } : {}) })}`}
+              aria-current={code === subject ? "page" : undefined} className={cx("card-flat block px-3 py-2.5 transition-colors", code === subject ? "!border-violet bg-panel-2" : "hover:bg-panel-2")}>
+              <span className="flex items-center gap-2 text-sm font-semibold"><SubjectDot code={code} />{name}</span>
+              <span className="mt-0.5 block text-xs tabular-nums text-muted">{mine.length} sub-patterns · {good} good</span>
+              <Bar className="mt-1.5" h={4} value={good} max={mine.length} tone="green" />
+            </Link>
+          );
+        })}
+      </nav>
+
       {all.length === 0 ? (
         <Empty title="No sub-patterns yet">Run <code>npm run db:seed</code>, then let the worker classify questions (or restart <code>npm run local</code>).</Empty>
       ) : (<>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Stat label="Sub-patterns" value={all.length} sub={`${chapters.size} chapters`} />
-          <Stat label="Good" tone="green" value={count("green")} sub={`${COVERAGE_LEVELS.green}+ Tier-II PYQs`} />
-          <Stat label="Thin" tone="yellow" value={count("amber")} sub={`${COVERAGE_LEVELS.amber}–${COVERAGE_LEVELS.green - 1} Tier-II PYQs`} />
-          <Stat label="Gaps" tone="red" value={count("red")} sub={`${all.filter((r) => r.tier2 === 0).length} with no Tier-II PYQ · ${all.filter((r) => r.total === 0).length} with none at all`} />
-          <Stat label="Tier-II practised" tone="violet" value={pct(t2 ? t2Done / t2 : 0)} sub={`${t2Done} of ${t2} unique Tier-II PYQs`} />
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">{FILTERS.map(([k, l]) => <Link key={k} href={href({ show: k })} className={`chip ${show === k ? "chip-violet" : ""}`}>{l}</Link>)}</div>
-          <div className="flex flex-wrap gap-1.5">
-            <Link href={href({ chapter: undefined })} className={`chip ${!chapter ? "chip-violet" : ""}`}>All chapters</Link>
-            {[...chapters].map(([id, c]) => <Link key={id} href={href({ chapter: id })} className={`chip ${chapter === id ? "chip-violet" : ""}`}>{c.name}</Link>)}
+        <Form key={JSON.stringify(current)} action="/coverage" className="card space-y-3 p-4">
+          <input type="hidden" name="subject" value={subject} />
+          {show && <input type="hidden" name="show" value={show} />}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Search"><input name="q" defaultValue={q} placeholder={`Sub-pattern, e.g. ${EXAMPLE[subject]}`} className="input !py-2" /></Field>
+            <div className="text-xs text-muted">Chapter<MultiSelect className="mt-1 text-sm text-text" name="chapter" placeholder="All chapters" defaultValues={chapterIds} options={[...chapters].map(([value, c]) => ({ value, label: `${c.name} (${c.all.length})` }))} /></div>
+            <Field label="Judge on"><select name="basis" defaultValue={String(current.basis)} className="select !py-2">
+              <option value="">{BASIS_LABEL[DEFAULT_BASIS[subject]]} (usual for {SUBJECT_SHORT[subject]})</option>
+              {(["2", "1", "all"] as Basis[]).filter((b) => b !== DEFAULT_BASIS[subject]).map((b) => <option key={b} value={b}>{BASIS_LABEL[b]}</option>)}
+            </select></Field>
+            <Field label="Your progress"><select name="progress" defaultValue={progress} className="select !py-2">{PROGRESS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+            <Field label="Exam year from"><input name="from" type="number" min={1990} max={2100} defaultValue={from} placeholder="Any" className="input !py-2" /></Field>
+            <Field label="Exam year to"><input name="to" type="number" min={1990} max={2100} defaultValue={to} placeholder="Any" className="input !py-2" /></Field>
+            <Field label="Sort by"><select name="sort" defaultValue={sort} className="select !py-2">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+            <div className="flex items-end gap-2">
+              <button className="btn btn-primary flex-1">Apply</button>
+              {filtered && <Link href={`/coverage?subject=${subject}`} className="btn btn-ghost">Reset</Link>}
+            </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
+            {[["", "All"], ["red", `Gap · under ${level.amber}`], ["amber", `Thin · ${level.amber}–${level.green - 1}`], ["green", `Good · ${level.green}+`], ["empty", "None at all"]].map(([k, l]) =>
+              <Link key={k} href={href({ show: k })} aria-current={show === k ? "true" : undefined} className={cx("chip", show === k && "chip-violet")}>{l} <b className="tabular-nums">{count(k)}</b></Link>)}
+          </div>
+        </Form>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Stat label="Sub-patterns" value={scoped.length} sub={scoped.length === all.length ? `${chapters.size} chapters` : `of ${all.length} in ${SUBJECT_SHORT[subject]}`} />
+          <Stat label="Good" tone="green" value={count("green")} sub={`${level.green}+ ${unit}`} />
+          <Stat label="Thin" tone="yellow" value={count("amber")} sub={`${level.amber}–${level.green - 1} ${unit}`} />
+          <Stat label="Gaps" tone="red" value={count("red")} sub={`${count("empty")} with none at all`} />
+          <Stat label="Practised" tone="violet" value={pct(total ? done / total : 0)} sub={`${done.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")} ${unit}${span}`} />
         </div>
 
-        {rows.length === 0 && <Empty title="Nothing matches this filter">Try another filter above.</Empty>}
-
-        {[...chapters].filter(([, c]) => c.rows.length > 0).map(([id, c]) => {
-          const mine = all.filter((r) => r.chapterId === id);
-          return (
-            <Card key={id} title={c.name}
-              action={<span className="flex flex-wrap gap-1.5 text-xs">
-                {(["green", "amber", "red"] as const).map((s) => <span key={s} className={`chip ${STATUS[s].chip}`}>{mine.filter((r) => r.status === s).length} {s === "green" ? "good" : s === "amber" ? "thin" : "gaps"}</span>)}
-              </span>}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] table-fixed text-sm">
-                  <colgroup><col /><col className="w-16" /><col className="w-16" /><col className="w-16" /><col className="w-44" /><col className="w-48" /><col className="w-44" /></colgroup>
-                  <thead className="text-left text-xs text-muted">
-                    <tr><th className="py-1">Sub-pattern</th><th className="text-right">Tier-I</th><th className="text-right">Tier-II</th><th className="text-right">Latest</th><th className="pl-4">Status</th><th>You (all tiers)</th><th className="text-right">Practise</th></tr>
-                  </thead>
-                  <tbody>{c.rows.map((r) => (
-                    <tr key={r.id} className="border-t border-line align-middle">
-                      <td className="py-1.5 pr-2">
-                        <Link href={`/patterns/${r.slug}`} className="font-medium hover:text-violet">{r.name}</Link>
-                        {r.parent && <div className="text-[11px] text-faint">{r.parent}</div>}
-                      </td>
-                      <td className="text-right tabular-nums">{r.tier1}</td>
-                      <td className={cx("text-right font-semibold tabular-nums", r.status === "red" ? "text-bad" : r.status === "amber" ? "text-warn" : "text-ok")}>{r.tier2}</td>
-                      <td className="text-right tabular-nums text-muted">{r.latest ?? "—"}</td>
-                      <td className="pl-4"><span className={`chip ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span></td>
-                      <td className="w-40">
-                        {r.total === 0 ? <span className="text-xs text-muted">No PYQ in the bank</span> : (<>
-                          <div className="text-xs tabular-nums text-muted">{r.attempted}/{r.total} attempted{r.tier2 > 0 && ` · T-II ${r.attempted2}/${r.tier2}`}</div>
-                          <Bar className="mt-1" value={r.attempted} max={r.total} tone={r.attempted >= r.total ? "green" : "brand"} />
-                        </>)}
-                      </td>
-                      <td className="text-right">
-                        <span className="inline-flex gap-1.5">
-                          {r.tier2 > 0 && <Link prefetch={false} href={practiseHref(r, true)} className="btn btn-primary btn-sm" title="Practise this sub-pattern's Tier-II PYQs"><Play size={13} /> Tier-II</Link>}
-                          {r.total > 0 && <Link prefetch={false} href={practiseHref(r, false)} className="btn btn-ghost btn-sm" title="Practise every PYQ of this sub-pattern">All</Link>}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            </Card>
-          );
-        })}
+        {rows.length === 0 ? <Empty title="Nothing matches these filters" action={<Link href={`/coverage?subject=${subject}`} className="btn btn-ghost btn-sm">Reset filters</Link>}>Widen the years, choose another status or clear the search.</Empty>
+          : sort ? <Card title={`${rows.length} sub-patterns · ${SORTS.find(([k]) => k === sort)?.[1] ?? ""}`}>{table([...rows].sort(by[sort] ?? (() => 0)), true)}</Card>
+          : [...chapters].filter(([, c]) => c.rows.length > 0).map(([id, c]) => (
+            <Card key={id} title={c.name} action={<span className="flex flex-wrap justify-end gap-1.5 text-xs">
+              {(["green", "amber", "red"] as const).map((s) => <span key={s} className={cx("chip", CHIP[s][1])}>{c.all.filter((r) => statusOf(r) === s).length} {s === "red" ? "gaps" : CHIP[s][0].toLowerCase()}</span>)}
+            </span>}>{table(c.rows, false)}</Card>
+          ))}
       </>)}
+    </div>
+  );
+}
+
+const EXAMPLE: Record<string, string> = { MATH: "profit", REASONING: "seating", ENGLISH: "tense", GA: "rivers", COMPUTER: "shortcut" };
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-xs text-muted">{label}<span className="mt-1 block text-sm text-text">{children}</span></label>;
+}
+
+function CoverageTable({ rows, basis, withChapter, practise }: { rows: CoverageRow[]; basis: Basis; withChapter: boolean; practise: (r: CoverageRow, b: Basis) => string }) {
+  const tone = { green: "text-ok", amber: "text-warn", red: "text-bad" } as const;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[820px] table-fixed text-sm">
+        <colgroup><col /><col className="w-16" /><col className="w-16" /><col className="w-16" /><col className="w-16" /><col className="w-24" /><col className="w-48" /><col className="w-44" /></colgroup>
+        <thead className="text-left text-xs text-muted">
+          <tr><th className="py-1">Sub-pattern</th><th className="text-right">Tier-I</th><th className="text-right">Tier-II</th><th className="text-right" title="Every exam, other SSC exams included">All</th><th className="text-right">Latest</th><th className="pl-4">Status</th><th>You ({BASIS_LABEL[basis].toLowerCase().replace("tier-ii", "Tier-II").replace("tier-i", "Tier-I")})</th><th className="text-right">Practise</th></tr>
+        </thead>
+        <tbody>{rows.map((r) => {
+          const [count, done] = onBasis(r, basis), s = coverageStatus(count, basis);
+          const num = (b: Basis, v: number) => <td className={cx("text-right tabular-nums", b === basis && cx("font-semibold", tone[s]))}>{v}</td>;
+          return (
+            <tr key={r.id} className="border-t border-line align-middle">
+              <td className="py-1.5 pr-2">
+                <Link prefetch={false} href={`/patterns/${r.slug}`} className="font-medium hover:text-violet">{r.name}</Link>
+                {(withChapter || r.parent) && <div className="text-[11px] text-faint">{withChapter ? r.chapter : r.parent}</div>}
+              </td>
+              {num("1", r.tier1)}{num("2", r.tier2)}{num("all", r.total)}
+              <td className="text-right tabular-nums text-muted">{r.latest ?? "—"}</td>
+              <td className="pl-4"><span className={cx("chip", CHIP[s][1])}>{count === 0 ? "None" : CHIP[s][0]}</span></td>
+              <td className="pr-3">
+                {count === 0 ? <span className="text-xs text-muted">No PYQ to attempt</span> : (<>
+                  <div className="text-xs tabular-nums text-muted">{done}/{count} attempted{r.accuracy !== null && <span className={r.accuracy < 0.6 ? "text-bad" : ""}> · {pct(r.accuracy)} right</span>}</div>
+                  <Bar className="mt-1" value={done} max={count} tone={done >= count ? "green" : "brand"} />
+                </>)}
+              </td>
+              <td className="text-right">
+                <span className="inline-flex gap-1.5">
+                  {count > 0 && <Link prefetch={false} href={practise(r, basis)} className="btn btn-primary btn-sm" title={`Practise this sub-pattern: ${BASIS_LABEL[basis]}`}><Play size={13} /> {basis === "all" ? "Practise" : BASIS_LABEL[basis]}</Link>}
+                  {basis !== "all" && r.total > count && <Link prefetch={false} href={practise(r, "all")} className="btn btn-ghost btn-sm" title="Practise the PYQs of every exam">All</Link>}
+                  {basis === "all" && r.tier2 > 0 && r.tier2 < r.total && <Link prefetch={false} href={practise(r, "2")} className="btn btn-ghost btn-sm" title="Practise only the Tier-II PYQs">Tier-II</Link>}
+                </span>
+              </td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
     </div>
   );
 }

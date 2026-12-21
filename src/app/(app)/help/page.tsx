@@ -45,9 +45,10 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Practise a pattern", "Choose the count and which questions: not attempted yet, all (re-attempt), wrong last time, red, or open mistakes."],
   ]},
   { title: "Pattern Coverage", href: "/coverage", features: [
-    ["Sub-pattern table", "Every Maths PYQ sits in one detailed sub-pattern; each row shows unique Tier-I and Tier-II PYQs, the latest year and how many you have attempted."],
-    ["Gap / Thin / Good", "Judged on Tier-II PYQs: fewer than 5 is a gap, 5–9 thin, 10+ good. Filter to gaps, thin rows, rows with no PYQ, or Tier-II you have not finished."],
-    ["Practise Tier-II or All", "Starts that sub-pattern's not-yet-attempted questions, newest first; Tier-II uses only Tier-II PYQs."],
+    ["Five subjects", "Every PYQ of Maths, Reasoning, English, GA and Computer sits in one detailed sub-pattern. Each row shows unique Tier-I, Tier-II and total PYQs, the latest year, how many you have attempted and your accuracy."],
+    ["Gap / Thin / Good", "On Tier-II: under 5 is a gap, 5–9 thin, 10+ good. On Tier-I or all exams: under 10, 10–29, 30+. Reasoning and GA are judged on all exams, the rest on Tier-II; “Judge on” changes it."],
+    ["Filters", "Search, chapter, status, your progress, exam-year range and sorting work together."],
+    ["Practise", "Starts that sub-pattern's not-yet-attempted questions, newest first, within the chosen tier and years."],
   ]},
   { title: "Theory Studio", href: "/theory", features: [
     ["Formula sheet", "Per subject or chapter: print / Save as PDF, or download Markdown.", "/theory/sheet"],

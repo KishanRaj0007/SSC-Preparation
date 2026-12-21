@@ -15,6 +15,8 @@ def _match(rules: dict, text: str) -> bool:
         term = term.lower()
         if term.startswith("re:"):
             return re.search(term[3:], text) is not None
+        if term.startswith("q:"):  # the question only, not its options
+            return re.search(term[2:], text.split('[{"key"', 1)[0]) is not None
         return term in text
     anys, alls, nones = rules.get("any", []), rules.get("all", []), rules.get("none", [])
     if not anys and not alls:
@@ -24,6 +26,41 @@ def _match(rules: dict, text: str) -> bool:
     if alls and not all(has(t) for t in alls):
         return False
     return not any(has(t) for t in nones)
+
+
+def match_text(text: str, opts: str, norm: str | None) -> str:
+    """What the rules see: lower-cased question + options, or the text behind a picture-only question."""
+    body = (text or "") + " " + (opts or "")
+    if (text or "").lstrip().startswith("![") and norm and not norm.startswith("api files"):
+        if not norm.startswith("question as printed"):
+            body = norm
+    return " " + body.lower() + " "
+
+
+class Ranker:
+    """Picks the ONE ranked sub-pattern (rules.seq) of a question. Candidates are tried in this order:
+      0. rules.first      - decisive wording ("mirror image"); tried whatever chapter the question is in
+      1. own chapter      - the chapter's list
+      2. rules.chapters   - patterns that also accept this neighbouring chapter
+      3. rules.wide       - content rules safe enough to pull a question out of a wrongly guessed chapter
+      4. rules.fallback   - the chapter's catch-all bucket: takes whatever is left, its own rules aside
+    Stages 0 and 3 apply only to exam-paper questions, whose chapter was guessed on import; a book question
+    keeps the chapter its book gives it. Every pattern is a dict with id, chapter, rules."""
+
+    def __init__(self, patterns: list[dict]):
+        ranked = sorted((p for p in patterns if "seq" in (p["rules"] or {})), key=lambda p: p["rules"]["seq"])
+        self.first = [p for p in ranked if p["rules"].get("first")]
+        self.wide = [p for p in ranked if p["rules"].get("wide")]
+        self.own, self.extra, self.last = defaultdict(list), defaultdict(list), defaultdict(list)
+        for p in ranked:
+            (self.last if p["rules"].get("fallback") else self.own)[p["chapter"]].append(p)
+            for s in p["rules"].get("chapters", []):
+                self.extra[s].append(p)
+
+    def pick(self, chapter, text: str, movable: bool):
+        stages = [self.first if movable else [], self.own.get(chapter, []), self.extra.get(chapter, []),
+                  self.wide if movable else []]
+        return next((p for st in stages for p in st if _match(p["rules"], text)), next(iter(self.last.get(chapter, [])), None))
 
 
 def classify(conn, subject_code: str | None, log) -> dict:
@@ -36,52 +73,47 @@ def classify(conn, subject_code: str | None, log) -> dict:
     linked = 0
     for code, plist in by_subj.items():
         rows = conn.execute(
-            'SELECT q.id, q.text, q.options::text AS opts, q."chapterId", q."normText" FROM "Question" q '
+            'SELECT q.id, q.text, q.options::text AS opts, q."chapterId", q."normText", q."sourceSection" FROM "Question" q '
             'JOIN "Subject" s ON s.id=q."subjectId" WHERE s.code=%s',
             (code,)).fetchall()
         conn.execute('DELETE FROM "QuestionPattern" qp USING "Question" q, "Subject" s WHERE qp."questionId"=q.id '
                      'AND q."subjectId"=s.id AND s.code=%s AND qp.origin=%s', (code, "rule"))
-        # Ranked sub-patterns (rules.seq): a question gets only the FIRST that matches — its own
-        # chapter's list first, then sub-patterns that also accept that chapter (rules.chapters,
-        # for questions filed under a neighbouring chapter) — plus that sub-pattern's parent.
+        # Ranked sub-patterns (rules.seq): a question gets exactly one (see Ranker) plus that sub-pattern's parent.
         # Unranked patterns keep the original behaviour: every matching pattern is linked.
-        slug_chapter = {c["slug"]: c["id"] for c in conn.execute(
+        chapters = {c["id"]: c["slug"] for c in conn.execute(
             'SELECT c.id, c.slug FROM "Chapter" c JOIN "Subject" s ON s.id=c."subjectId" WHERE s.code=%s', (code,)).fetchall()}
         plain = [p for p in plist if "seq" not in (p["rules"] or {})]
-        ranked = sorted((p for p in plist if "seq" in (p["rules"] or {})), key=lambda p: p["rules"]["seq"])
-        own, extra = defaultdict(list), defaultdict(list)
-        for p in ranked:
-            own[p["chapterId"]].append(p)
-            for s in p["rules"].get("chapters", []):
-                if s in slug_chapter:
-                    extra[slug_chapter[s]].append(p)
-        # questions tagged by hand (origin 'manual') keep exactly those tags
+        ranker = Ranker([{**p, "chapter": chapters.get(p["chapterId"])} for p in plist])
+        # questions settled one by one (origin 'manual', or 'model' for GA: notes_build/patterns/ga_tags.py) keep those tags
         manual = {x["questionId"] for x in conn.execute(
             'SELECT DISTINCT qp."questionId" FROM "QuestionPattern" qp JOIN "Question" q ON q.id=qp."questionId" '
-            'JOIN "Subject" s ON s.id=q."subjectId" WHERE s.code=%s AND qp.origin=%s', (code, "manual")).fetchall()}
-        batch = []
+            'JOIN "Subject" s ON s.id=q."subjectId" WHERE s.code=%s AND qp.origin IN (%s, %s)', (code, "manual", "model")).fetchall()}
+        batch, moves = [], []
         for r in rows:
             if r["id"] in manual:
                 continue
-            body = r["text"] + " " + r["opts"]
-            if r["text"].lstrip().startswith("![") and r["normText"] and not r["normText"].startswith("api files"):
-                body = r["normText"]  # picture-only question: match on the text read from the PDF behind the picture
-            text = " " + body.lower() + " "
+            text = match_text(r["text"], r["opts"], r["normText"])
+            hit = ranker.pick(chapters.get(r["chapterId"]), text, r["sourceSection"] in PAPER_SOURCES)
+            chapter = r["chapterId"]
+            if hit and hit["chapterId"] != chapter and (hit["rules"].get("first") or hit["rules"].get("wide")):
+                chapter = hit["chapterId"]  # the wording settles the chapter: file the question there
+                moves.append((chapter, r["id"]))
+            if hit:
+                batch.append((r["id"], hit["id"]))
+                if hit["parentId"]:
+                    batch.append((r["id"], hit["parentId"]))
             for p in plain:
-                if p["chapterId"] and r["chapterId"] and p["chapterId"] != r["chapterId"]:
+                if p["chapterId"] and chapter and p["chapterId"] != chapter:
                     # chapter-scoped patterns only match inside their chapter (unsorted OCR chapters excepted)
                     continue
                 if _match(p["rules"] or {}, text):
                     batch.append((r["id"], p["id"]))
-            for p in own.get(r["chapterId"], []) + extra.get(r["chapterId"], []):
-                if _match(p["rules"], text):
-                    batch.append((r["id"], p["id"]))
-                    if p["parentId"]:
-                        batch.append((r["id"], p["parentId"]))
-                    break
         with conn.cursor() as cur:
             cur.executemany('INSERT INTO "QuestionPattern"("questionId","patternId",origin,confidence) VALUES (%s,%s,\'rule\',0.7) '
                             'ON CONFLICT DO NOTHING', batch)
+            if moves:
+                cur.executemany('UPDATE "Question" SET "chapterId"=%s WHERE id=%s', moves)
+                log(f"{code}: {len(moves)} questions moved to the chapter their wording belongs to")
         linked += len(batch)
     conn.execute('UPDATE "Pattern" p SET frequency=(SELECT count(*) FROM "QuestionPattern" qp WHERE qp."patternId"=p.id), "updatedAt"=%s', (now(),))
     conn.commit()
@@ -168,6 +200,7 @@ def borrow_from_copies(conn) -> int:
     the same answer text. For GA it also takes the book's chapter, which was filed by hand."""
     rows = conn.execute(
         'SELECT q.id, d.solution, d."solutionOrigin", d."solutionStatus", d."chapterId", d.code, s.code::text AS subj, '
+        'EXISTS(SELECT 1 FROM "QuestionPattern" qp WHERE qp."questionId"=q.id AND qp.origin IN (\'manual\', \'model\')) AS settled, '
         'q.options::text AS qo, q."correctKey" AS qk, d.options::text AS dopts, d."correctKey" AS dk '
         'FROM "Question" q JOIN "Question" d ON d."duplicateOfId"=q.id AND d.similarity=1.0 '
         'JOIN "Subject" s ON s.id=q."subjectId" '
@@ -184,7 +217,7 @@ def borrow_from_copies(conn) -> int:
             cur.execute('UPDATE "Question" SET solution=%s, "solutionOrigin"=%s, "solutionStatus"=%s, '
                         '"chapterId"=CASE WHEN %s AND %s::text IS NOT NULL THEN %s ELSE "chapterId" END, '
                         '"externalRefs"="externalRefs" || %s::jsonb WHERE id=%s',
-                        (r["solution"], r["solutionOrigin"], r["solutionStatus"], r["subj"] == "GA", r["chapterId"],
+                        (r["solution"], r["solutionOrigin"], r["solutionStatus"], r["subj"] == "GA" and not r["settled"], r["chapterId"],
                          r["chapterId"], json.dumps([{"title": f"Explanation from the identical book question {r['code']}",
                                                       "checkedAt": now().date().isoformat()}]), r["id"]))
     conn.commit()

@@ -138,33 +138,45 @@ async function main() {
       }
     }
   }
-  // Detailed Maths sub-patterns (generated from notes_build/patterns/taxonomy.py). Unlike the
-  // library above, these are kept in sync on every seed: the app has no editor for them, and the
-  // classifier relies on `rules.seq` (first match wins inside a chapter).
-  const SUB: SubChapter[] = JSON.parse(readFileSync(join(__dirname, "seed-data", "math-subpatterns.json"), "utf8"));
-  let seq = 0, sp = 0;
-  for (const ch of SUB) {
-    const cid = await chapterId("MATH", ch.chapter);
-    let parentSlug = ch.parent;
-    if (!parentSlug && ch.parentNew) {
-      const [slug, name, description, approach] = ch.parentNew;
-      await db.pattern.upsert({
-        where: { slug },
-        create: { subjectId: subj.MATH, chapterId: cid, slug, name, description, approach, rules: {} },
-        update: { chapterId: cid, name, description, approach },
-      });
-      parentSlug = slug;
+  // Detailed sub-patterns, one per question (Maths from notes_build/patterns/taxonomy.py, the other
+  // subjects from tax_*.py via export.py). Unlike the library above, these are kept in sync on every
+  // seed: the app has no editor for them, and the classifier relies on `rules.seq` (first match wins).
+  const read = (f: string) => JSON.parse(readFileSync(join(__dirname, "seed-data", f), "utf8"));
+  const SUBS: { subject: keyof typeof subj; chapters: SubChapter[] }[] = [
+    { subject: "MATH", chapters: read("math-subpatterns.json") }, ...read("subpatterns.json"),
+  ];
+  let sp = 0;
+  for (const { subject, chapters } of SUBS) {
+    let seq = 0;
+    const subjectId = subj[subject], parents = new Set<string>();
+    for (const ch of chapters) {
+      const cid = await chapterId(subject, ch.chapter ?? ch.slug);
+      if (!cid) { console.warn(`seed: ${subject} has no chapter "${ch.chapter ?? ch.slug}" yet; its sub-patterns wait for the next seed`); continue; }
+      let parentSlug = ch.parent;
+      if (!parentSlug && ch.parentNew) {
+        const [slug, name, description, approach] = ch.parentNew;
+        await db.pattern.upsert({
+          where: { slug },
+          create: { subjectId, chapterId: cid, slug, name, description, approach, rules: {} },
+          update: { chapterId: cid, name, description, approach },
+        });
+        parentSlug = slug;
+      }
+      const parent = parentSlug ? await db.pattern.findUnique({ where: { slug: parentSlug } }) : null;
+      for (const p of ch.patterns) {
+        const own = p.parent ? await db.pattern.findUnique({ where: { slug: p.parent } }) : null;
+        const up = own ?? parent;
+        if (up) parents.add(up.id);
+        const data = {
+          subjectId, chapterId: cid, parentId: up?.id ?? null, name: p.name,
+          description: p.description, approach: p.approach, rules: { ...p.rules, seq: ++seq } as Prisma.InputJsonObject,
+        };
+        await db.pattern.upsert({ where: { slug: p.slug }, create: { slug: p.slug, ...data }, update: data });
+        sp++;
+      }
     }
-    const parent = parentSlug ? await db.pattern.findUnique({ where: { slug: parentSlug } }) : null;
-    for (const p of ch.patterns) {
-      const own = p.parent ? await db.pattern.findUnique({ where: { slug: p.parent } }) : null;
-      const data = {
-        subjectId: subj.MATH, chapterId: cid, parentId: (own ?? parent)?.id ?? null, name: p.name,
-        description: p.description, approach: p.approach, rules: { ...p.rules, seq: ++seq } as Prisma.InputJsonObject,
-      };
-      await db.pattern.upsert({ where: { slug: p.slug }, create: { slug: p.slug, ...data }, update: data });
-      sp++;
-    }
+    // outside Maths a broad pattern with sub-patterns is linked only through them, so the two can never disagree
+    if (subject !== "MATH") await db.pattern.updateMany({ where: { id: { in: [...parents] } }, data: { rules: {} } });
   }
   for (const m of MOCKS) {
     const exists = await db.mockTemplate.findFirst({ where: { name: m.name, userId: null } });
@@ -174,7 +186,7 @@ async function main() {
   // ask the worker to (re)classify questions against the pattern library
   const pending = await db.ingestJob.findFirst({ where: { type: "classify", status: { in: ["QUEUED", "RUNNING"] } } });
   if (!pending) await db.ingestJob.create({ data: { type: "classify", params: { chain: false } } });
-  console.log(`seed: +${t} theory items, +${p} patterns, ${sp} maths sub-patterns synced, ${MOCKS.length} mock templates checked; classify job queued`);
+  console.log(`seed: +${t} theory items, +${p} patterns, ${sp} sub-patterns synced, ${MOCKS.length} mock templates checked; classify job queued`);
 }
 
 main().finally(() => db.$disconnect());
