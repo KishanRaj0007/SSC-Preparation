@@ -1,0 +1,111 @@
+Age problems | problems-on-ages
+Alligation | mixture-alligation
+Altitude on the hypotenuse | geo-sub-pythagoras-sides
+Alternate segment theorem | geo-sub-tangent-secant
+AM and GM, smallest value | alg-sub-quadratic
+Angle at the centre | geo-sub-circle-angles
+Angle of depression | hd-sub-depression-ships
+Angle of elevation | hd-sub-single-angle
+Apollonius theorem | geo-sub-centres
+Arc length | m2-sub-sector-arc
+Area of a triangle from coordinates | coord-distance
+Arithmetic progression | ns-consecutive-sums
+Average speed | tsd-sub-average-speed
+Basic proportionality theorem | geo-sub-similarity-bpt
+Bells ringing together | hcf-bells-lights
+Binary numbers | ns-binary
+Binomial probability | prob-sub-independent
+BODMAS | simp-bodmas-of
+Boats and streams | boats-streams
+Central angle of a pie chart | di-sub-pie
+Centroid | geo-sub-centres
+Centroid from coordinates | coord-section
+Chain rule for work | tw-sub-mdh
+Circumcentre | geo-sub-centres
+Coins and notes | ratio-sub-coins
+Common chord | geo-common-tangents
+Complementary angles in trigonometry | trig-sub-complementary
+Componendo and dividendo | ratio-proportion
+Compound interest, half-yearly | ci-sub-half-quarterly
+Cone | m3-sub-cone
+Congruence tests | geo-sub-congruence
+Consecutive numbers, average | avg-sub-consecutive
+Cube identities | alg-sub-cubic-factor
+Cumulative frequency | di-sub-frequency
+Cyclic quadrilateral | geo-sub-circle-angles
+Cylinder | m3-sub-cylinder
+Diagonals of a polygon | geo-sub-polygons
+Discount | pl-sub-discount-only
+Dishonest dealer | pl-sub-dishonest
+Divisibility rules | ns-divisibility-test
+Double angle formulas | trig-sub-compound-angle
+Efficiency | tw-sub-efficiency-ratio
+Elections | pct-sub-elections
+Equilateral triangle | m2-sub-triangle-area
+Exterior angle | geo-sub-triangle-angles
+Factor theorem | alg-remainder-theorem
+Factors, number of | ns-factors
+False weights | pl-sub-dishonest
+Frequency polygon | stat-sub-histogram
+Frustum of a cone | m3-sub-frustum-cut
+Heron's formula | m2-sub-triangle-area
+Hexagon | m2-sub-polygon-other
+Hollow cylinder | m3-sub-hollow-shell
+Incentre | geo-sub-centres
+Income and expenditure | ratio-sub-income-expenditure
+Inscribed circle | m2-sub-inscribed
+Instalments, compound interest | ci-sub-installment
+Instalments, simple interest | si-sub-installment
+Kite string | hd-sub-ladder-kite
+Ladder | hd-sub-ladder-kite
+Leaving and joining work | tw-sub-leave-join
+Mean proportional | ratio-sub-proportion
+Mean, median and mode | stat-sub-ungrouped
+Median of grouped data | stat-sub-grouped
+Midpoint formula | coord-section
+Midpoint theorem | geo-sub-pythagoras-sides
+Missing digit | ns-div-missing-digit
+Mode of grouped data | stat-sub-grouped
+Moving trains | tsd-sub-train-train
+Nested roots | surd-nested
+Orthocentre | geo-sub-centres
+Overtaking | tsd-sub-meet-chase
+Parallel lines | geo-sub-lines-angles
+Percentage change in area | m2-sub-change-percent
+Percentage change in volume | m3-sub-percent-change
+Population growth | pct-sub-population
+Prime and co-prime numbers | ns-number-sets
+Prism | m3-sub-prism-pyramid
+Pyramid | m3-sub-prism-pyramid
+Pythagorean triplets | geo-sub-pythagoras-sides
+Quadratic equations | alg-sub-quadratic
+Races | tsd-sub-race
+Radian measure | trig-radian
+Rationalising | surd-rationalise
+Recurring decimals | ns-recurring
+Reflection of a point | coord-reflection
+Remainder by powers | ns-remainder-power
+Replacement in mixtures | mix-sub-replacement
+Rhombus | m2-sub-quadrilateral
+Rolling a sheet | m3-sub-cylinder
+Section formula | coord-section
+Segment of a circle | m2-sub-sector-arc
+Shadow | hd-sub-shadow
+Similar triangles | geo-sub-similarity-bpt
+Slope | coord-slope
+Sphere | m3-sub-sphere-hemisphere
+Square roots | ns-squares-roots
+Standard deviation | stat-sub-dispersion
+Stoppage time | tsd-sub-stoppage
+Successive change | pct-sub-successive
+Tangent and secant | geo-sub-tangent-secant
+Tetrahedron | m3-sub-prism-pyramid
+Trapezium | m2-sub-quadrilateral
+Truth and contradiction | prob-sub-independent
+Unit digit | ns-unit-digit
+Variation, direct and inverse | ratio-sub-variation
+Wages | tw-sub-wages
+Water flow | m3-sub-water-level
+Wheel revolutions | m2-sub-circle-wheel
+Work done on alternate days | tw-sub-alternate
+x + 1/x questions | alg-sub-x-plus-1-over-x

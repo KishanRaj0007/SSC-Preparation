@@ -1,0 +1,62 @@
+/* SSC CGL Mathematics Master Theory: print stylesheet (Edge headless). */
+@page { size: A4; margin: 19mm 16mm 17mm 16mm; }
+:root { --navy: #1e2a4a; --ink: #1f2430; --mut: #4b5563; --red: #a11d33; --blue: #34568b; --soft: #f3f5f9; --line: #d5dae3; }
+html { font-size: 10pt; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); line-height: 1.45; margin: 0; max-width: none; padding: 0; }
+math { font-family: "Cambria Math", "STIX Two Math", serif; font-size: 1.08em; }
+math[display="block"] { margin: 4pt 0 5pt; }
+a { color: inherit; text-decoration: none; }
+.cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; text-align: center; break-after: page; }
+.cover .k { text-transform: uppercase; letter-spacing: .22em; color: var(--red); font-weight: 700; font-size: 11pt; }
+.cover h1.t { break-before: avoid; font-size: 40pt; line-height: 1.1; margin: 12pt 0; color: var(--navy); border: 0; }
+.cover .s { font-size: 12.5pt; color: var(--mut); width: 72%; margin: 0 auto; }
+.cover .band { margin: 26pt auto 0; width: 74%; border-top: 2.5pt solid var(--navy); padding-top: 11pt; color: var(--mut); }
+.toc { break-after: page; }
+.toc h1 { break-before: auto; }
+.toc .part { font-weight: 700; color: var(--red); margin: 9pt 0 2pt; font-size: 9.5pt; }
+.toc a { display: flex; align-items: baseline; padding: 1.7pt 0; font-size: 10.6pt; }
+.toc .dots { flex: 1; border-bottom: 1px dotted #9ca3af; margin: 0 5pt; transform: translateY(-3pt); }
+.toc .pg { font-variant-numeric: tabular-nums; min-width: 20pt; text-align: right; }
+h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 9pt; padding-bottom: 5pt; border-bottom: 2pt solid var(--navy); break-before: page; color: var(--navy); }
+h2 { font-size: 14.5pt; color: var(--navy); margin: 17pt 0 5pt; break-after: avoid; }
+h3 { font-size: 12pt; color: var(--navy); margin: 16pt 0 3pt; padding-top: 6pt; border-top: .7pt solid var(--line); break-after: avoid; }
+h4 { font-size: 10.4pt; color: var(--blue); margin: 8pt 0 2pt; break-after: avoid; }
+p { margin: 3pt 0 6pt; orphans: 3; widows: 3; }
+ul, ol { margin: 3pt 0 6pt; padding-left: 17pt; } li { margin: 1.6pt 0; } li > p { margin: 0; }
+.pstat { color: var(--mut); font-size: 9.2pt; break-after: avoid; } .pstat p { margin: 1pt 0 3pt; }
+.lv { font-weight: 700; font-size: 8pt; letter-spacing: .03em; padding: 1pt 5pt; border-radius: 2pt; margin-right: 4pt; border: .8pt solid; }
+.vh { color: #fff; background: var(--red); border-color: var(--red); } .hi { color: #fff; background: var(--navy); border-color: var(--navy); }
+.mo { color: var(--blue); border-color: var(--blue); } .lo { color: var(--mut); border-color: #9ca3af; }
+table { border-collapse: collapse; width: 100%; margin: 5pt 0 9pt; font-size: 9.4pt; line-height: 1.35; border-top: 1.2pt solid var(--navy); border-bottom: 1.2pt solid var(--navy); }
+thead { display: table-header-group; } tr { break-inside: avoid; }
+th { background: #e9edf5; color: var(--navy); text-align: left; font-weight: 600; }
+th, td { padding: 2.8pt 5pt; vertical-align: top; } td { border-top: .5pt solid var(--line); }
+.yrs { break-inside: avoid; } .yrs table { font-size: 8.4pt; font-variant-numeric: tabular-nums; margin: 1pt 0 6pt; border-width: .7pt; } .yrs th, .yrs td { padding: 1.6pt 4pt; }
+.formula { background: var(--soft); border-left: 2.5pt solid var(--navy); padding: 5pt 9pt; margin: 6pt 0 8pt; break-inside: avoid; }
+.trap { border-left: 2.5pt solid var(--red); padding: 1pt 9pt; margin: 6pt 0 8pt; break-inside: avoid; }
+.fast { border-left: 2.5pt solid var(--blue); padding: 1pt 9pt; margin: 6pt 0 8pt; break-inside: avoid; }
+.recall { background: #f7f6f2; padding: 6pt 10pt; margin: 6pt 0 8pt; }
+.formula > :last-child, .trap > :last-child, .fast > :last-child, .recall > :last-child { margin-bottom: 1pt; }
+.pyq { background: var(--soft); padding: 5pt 9pt; margin: 8pt 0 5pt; break-inside: avoid; break-after: avoid; } .pyq p { margin: 1pt 0 3pt; }
+.ref { color: var(--blue); font-weight: 600; font-size: 8.8pt; } .opts { color: var(--mut); font-size: 9.6pt; } .ans { color: var(--navy); } .ans p { margin: 1pt 0 9pt; }
+figure { margin: 6pt 0 9pt; text-align: center; break-inside: avoid; } figure img { max-height: 62mm; max-width: 100%; }
+figcaption, .cap { font-size: 8.8pt; color: var(--mut); text-align: center; }
+.figrow { display: flex; gap: 10pt; justify-content: center; align-items: flex-end; break-inside: avoid; margin: 6pt 0; } .figrow p { margin: 0; flex: 1; text-align: center; } .figrow img { width: auto !important; max-width: 100%; height: 46mm; }
+.idx { column-count: 2; column-gap: 20pt; font-size: 9.2pt; } .idx a { display: flex; justify-content: space-between; gap: 8pt; padding: .9pt 0; break-inside: avoid; } .idx i { color: var(--mut); font-style: normal; } .idx b { font-weight: 400; } .idx .letter { font-weight: 700; color: var(--red); margin-top: 6pt; break-after: avoid; }
+.cols3 { column-count: 3; column-gap: 14pt; } .cols2 { column-count: 2; column-gap: 18pt; } .cols2 h3 { border-top: 0; }
+
+h2 + h3 { border-top: 0; margin-top: 4pt; padding-top: 0; }
+.yrs th:first-child, .yrs td:first-child { white-space: nowrap; }
+
+/* page-break care */
+mrow.ov { border-top: .7pt solid currentColor; padding-top: .8pt; }
+.ans { break-before: avoid; } .recall { break-inside: avoid; } .yrs { break-after: avoid; } .pstat + .yrs, .yrs table { break-after: avoid; }
+p:has(+ .ex), p:has(+ .formula), p:has(+ table), p:has(+ figure), p:has(+ .figrow), h2, h3, h4 { break-after: avoid; }
+table { break-inside: avoid; } tr { break-inside: avoid; } figure { break-inside: avoid; }
+.toc a.l1 { padding-top: .8pt; padding-bottom: .8pt; } .toc .part { margin-top: 6pt; }
+p:has(+ .ans) { break-after: avoid; }
+th, td { padding: 2.2pt 5pt; }
+.toc a.l1 { font-size: 10pt; padding: .3pt 0; } .toc .part { margin: 4pt 0 1pt; }
+.ex { break-inside: avoid; }
+.brk table { break-inside: auto; }
+#glossary ~ table th, #glossary ~ table td { padding: 1.5pt 5pt; } #glossary ~ table { break-inside: auto; }
