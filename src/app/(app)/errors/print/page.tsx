@@ -1,5 +1,5 @@
 import { PrintButton } from "@/components/print-button";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { errorWhere, ESP } from "@/lib/error-query";
@@ -11,7 +11,7 @@ export const metadata = { title: "Error notebook (print)" };
 export default async function PrintErrors({ searchParams }: { searchParams: Promise<ESP> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const rows = await db.errorEntry.findMany({ where: errorWhere(user.id, sp), orderBy: [{ severity: "asc" }, { wrongCount: "desc" }], take: 500, include: { question: { select: { code: true, text: true, options: true, correctKey: true, subject: { select: { name: true } }, chapter: { select: { name: true } } } } } });
+  const rows = await db.errorEntry.findMany({ where: errorWhere(user.id, sp, settingsOf(user).skipUnverified), orderBy: [{ severity: "asc" }, { wrongCount: "desc" }], take: 500, include: { question: { select: { code: true, text: true, options: true, correctKey: true, subject: { select: { name: true } }, chapter: { select: { name: true } } } } } });
   return (
     <div className="printable mx-auto max-w-3xl space-y-3 text-sm">
       <div className="flex items-center justify-between print:hidden"><h1 className="font-display text-xl">Error notebook: {rows.length} entries</h1><PrintButton /></div>

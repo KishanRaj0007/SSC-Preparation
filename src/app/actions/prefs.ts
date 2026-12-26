@@ -46,6 +46,14 @@ export async function saveSettings(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** "Skip unverified text": one switch for every tab that serves questions. */
+export async function setSkipUnverified(fd: FormData) {
+  const user = await requireUser();
+  const { db } = await import("@/lib/db");
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...((user.settings ?? {}) as object), skipUnverified: fd.get("on") === "1" } } });
+  revalidatePath("/", "layout");
+}
+
 /** Backup switches: daily Google Drive backup on/off, include the database dump (owner). */
 export async function saveBackupPrefs(fd: FormData) {
   const user = await requireUser();

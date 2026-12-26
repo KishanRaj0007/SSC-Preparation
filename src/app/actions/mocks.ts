@@ -2,9 +2,10 @@
 import { SubjectCode } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { buildMock, FULL_KINDS, KIND_LABEL, MockConfig, Selection } from "@/lib/mock";
+import { textOk } from "@/lib/text-status";
 
 const NAMES: Record<string, string> = { MATH: "Mathematics", REASONING: "Reasoning", ENGLISH: "English", GA: "General Awareness", COMPUTER: "Computer Knowledge" };
 const fail = (e: Error) => redirect(`/mocks?error=${encodeURIComponent(e.message)}`);
@@ -141,7 +142,7 @@ export async function startPaperMock(fd: FormData) {
   const u = await requireUser();
   const paper = String(fd.get("paper"));
   const qs = await db.question.findMany({
-    where: { examRaw: paper, sourceSection: { in: ["dataset:ssc-all-exam", "pdf:official-paper"] }, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } },
+    where: { AND: textOk(settingsOf(u).skipUnverified), examRaw: paper, sourceSection: { in: ["dataset:ssc-all-exam", "pdf:official-paper"] }, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } },
     select: { id: true, examTier: true, subject: { select: { code: true, order: true } } }, orderBy: { code: "asc" },
   });
   if (!qs.length) fail(new Error("No answerable questions in this paper."));

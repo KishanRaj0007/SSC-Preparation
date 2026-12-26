@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { apiUser, settingsOf } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { errorWhere } from "@/lib/error-query";
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const sp: Record<string, string[]> = {};
   for (const [k, v] of req.nextUrl.searchParams) (sp[k] ??= []).push(v);
-  const rows = await db.errorEntry.findMany({ where: errorWhere(user.id, sp), orderBy: { createdAt: "desc" }, take: 5000, include: { question: { select: { code: true, text: true, options: true, correctKey: true, examName: true, subject: { select: { name: true } }, chapter: { select: { name: true } } } } } });
+  const rows = await db.errorEntry.findMany({ where: errorWhere(user.id, sp, settingsOf(user).skipUnverified), orderBy: { createdAt: "desc" }, take: 5000, include: { question: { select: { code: true, text: true, options: true, correctKey: true, examName: true, subject: { select: { name: true } }, chapter: { select: { name: true } } } } } });
   const head = ["code", "subject", "chapter", "severity", "reason", "times_missed", "resolved", "relapsed", "origin", "mock", "my_answer", "correct_answer", "my_fix", "trap", "question", "exam", "added"];
   const lines = rows.map((e) => {
     const opts = e.question.options as { key: string; text: string }[];

@@ -2,10 +2,12 @@ import { Keyboard, Lock, Scale, Timer, Trash2, Trophy, Zap } from "lucide-react"
 import Link from "next/link";
 import { deleteMockAttempt, deleteTemplate, saveTemplateConfig, startCustomMock, startFullMock, startTemplateMock } from "@/app/actions/mocks";
 import { MultiSelect } from "@/components/multi-select";
+import { TextFilter } from "@/components/text-filter";
 import { Card, HowTo, PageHeader, SUBJECT_SHORT } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { FULL_KINDS, KIND_LABEL, MockConfig } from "@/lib/mock";
+import { SQL_UNVERIFIED, sqlTextOk } from "@/lib/text-status";
 
 export const metadata = { title: "Mock tests" };
 
@@ -20,7 +22,7 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
     db.mockAttempt.findMany({ where: { userId: user.id, ...(sp.kind ? { kind: sp.kind } : {}) }, orderBy: { startedAt: "desc" }, take: 100, select: { id: true, title: true, kind: true, startedAt: true, submittedAt: true, deadlineAt: true, score: true, maxScore: true, retakeOf: true, attemptNo: true } }),
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, subject: { select: { code: true } } } }),
     db.pattern.findMany({ where: { parentId: null }, orderBy: [{ subject: { order: "asc" } }, { name: "asc" }], select: { id: true, name: true, subject: { select: { code: true } } } }),
-    db.$queryRaw<{ code: string; n: bigint }[]>`SELECT s.code, count(*) n FROM "Question" q JOIN "Subject" s ON s.id=q."subjectId"
+    db.$queryRaw<{ code: string; n: bigint; bad: bigint }[]>`SELECT s.code, count(*) FILTER (WHERE true ${sqlTextOk(settingsOf(user).skipUnverified)}) n, count(*) FILTER (WHERE ${SQL_UNVERIFIED}) bad FROM "Question" q JOIN "Subject" s ON s.id=q."subjectId"
       WHERE q."correctKey" IS NOT NULL AND q."duplicateOfId" IS NULL AND q."answerStatus" NOT IN ('NEEDS_REVIEW','UNRESOLVED') AND q."optionsStatus" <> 'NEEDS_REVIEW' AND q."textStatus" <> 'UNRESOLVED' GROUP BY 1`,
     db.mockAttempt.groupBy({ by: ["kind"], where: { userId: user.id, retakeOf: null, kind: { in: FULL_KINDS } }, _max: { seq: true } }),
     db.question.groupBy({ by: ["examYear"], where: { examYear: { not: null } }, orderBy: { examYear: "desc" } }),
@@ -46,6 +48,8 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
       ]} />
       {sp.error && <div className="card border-bad/40 p-3 text-sm text-bad">{sp.error}</div>}
       {inProgress && <div className="card flex items-center gap-3 border-violet/40 p-3 text-sm"><Timer size={16} className="text-violet" /><span className="flex-1">In progress: <b>{inProgress.title}</b></span><Link href={`/mocks/${inProgress.id}`} className="btn btn-violet btn-sm">Resume</Link></div>}
+
+      <TextFilter n={usable.reduce((a, u) => a + Number(u.bad), 0)} where="that mocks can use" />
 
       <div className="flex gap-1 border-b hairline">
         {TABS.map(([k, l]) => <Link key={k} href={`/mocks?tab=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-violet text-fg" : "border-transparent text-muted hover:text-fg"}`}>{l}</Link>)}

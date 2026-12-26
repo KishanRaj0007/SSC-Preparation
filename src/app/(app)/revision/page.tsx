@@ -2,10 +2,12 @@ import { CalendarClock, FastForward, Layers, RotateCcw, Sparkles, Waves, Zap } f
 import Link from "next/link";
 import { pullAhead, smoothOverdue } from "@/app/actions/revision";
 import { MultiSelect } from "@/components/multi-select";
+import { TextFilter } from "@/components/text-filter";
 import { Card, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot, fmt } from "@/components/ui";
 import { requireUser, settingsOf, SUBJECTS } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { endOfToday, startOfToday } from "@/lib/questions";
+import { sqlTextOk, TEXT_UNVERIFIED, textOk } from "@/lib/text-status";
 
 export const metadata = { title: "Revision" };
 
@@ -16,18 +18,19 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
   const sod = startOfToday();
   const eod = endOfToday();
   const live = { userId: user.id, suspended: false, retiredAt: null };
-  const [bySubjectColor, forecast, cards, theory, speed, bank, retired] = await Promise.all([
+  const [bySubjectColor, forecast, cards, theory, speed, bank, retired, unverified] = await Promise.all([
     db.$queryRaw<{ code: string; color: string; overdue: boolean; n: bigint }[]>`
       SELECT s.code, qs.color, qs."dueAt" < ${sod} AS overdue, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId" JOIN "Subject" s ON s.id=q."subjectId"
-      WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eod} GROUP BY 1,2,3`,
+      WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eod} ${sqlTextOk(s.skipUnverified)} GROUP BY 1,2,3`,
     db.$queryRaw<{ day: string; n: bigint }[]>`
-      SELECT to_char(("dueAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) n FROM "QuestionState"
-      WHERE "userId"=${user.id} AND NOT suspended AND "retiredAt" IS NULL AND "dueAt" > ${eod} AND "dueAt" < ${eod}::timestamptz + interval '14 days' GROUP BY 1 ORDER BY 1`,
+      SELECT to_char(("dueAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId"
+      WHERE "userId"=${user.id} AND NOT suspended AND "retiredAt" IS NULL AND "dueAt" > ${eod} AND "dueAt" < ${eod}::timestamptz + interval '14 days' ${sqlTextOk(s.skipUnverified)} GROUP BY 1 ORDER BY 1`,
     db.flashcard.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.theoryState.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
-    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true } }),
+    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: textOk(s.skipUnverified) } }),
     db.questionState.count({ where: { ...live, inBank: true } }),
     db.questionState.count({ where: { userId: user.id, retiredAt: { not: null } } }),
+    db.questionState.count({ where: { ...live, dueAt: { lte: eod }, question: TEXT_UNVERIFIED } }),
   ]);
   const cnt = (f: (r: (typeof bySubjectColor)[number]) => boolean) => bySubjectColor.filter(f).reduce((a, r) => a + Number(r.n), 0);
   const today = cnt((r) => !r.overdue);
@@ -60,6 +63,8 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
       ]} />
       {sp.smoothed && <div className="card border-ok/40 p-3 text-sm text-ok">Spread {sp.smoothed} overdue reviews over today and the next {sp.days} days.</div>}
       {sp.pushed && <div className="card border-ok/40 p-3 text-sm text-ok">{sp.pushed} questions from the Error Notebook are due now.</div>}
+
+      <TextFilter n={unverified} where="due now" />
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card title="Start a revision session">

@@ -2,11 +2,13 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Md } from "@/components/markdown";
+import { TextFilter } from "@/components/text-filter";
 import { Card, PageHeader, SUBJECT_SHORT, pct } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { patternStats } from "@/lib/stats";
 import { plain } from "@/lib/plain";
+import { unverifiedByPattern } from "@/lib/text-status";
 
 export const metadata = { title: "Pattern" };
 
@@ -27,6 +29,7 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
     db.$queryRaw<{ y: number; n: bigint }[]>`SELECT q."examYear" y, count(*) n FROM "QuestionPattern" qp JOIN "Question" q ON q.id=qp."questionId" WHERE qp."patternId"=${p.id} AND q."examYear" IS NOT NULL GROUP BY 1 ORDER BY 1`,
     db.question.findMany({ where: { patterns: { some: { patternId: p.id } }, duplicateOfId: null }, take: 8, orderBy: { examYear: "desc" }, select: { id: true, code: true, text: true, examRaw: true } }),
   ]);
+  const bad = (await unverifiedByPattern()).get(p.id)?.all ?? 0;
   const maxY = Math.max(1, ...years.map((y) => Number(y.n)));
   return (
     <div className="space-y-5">
@@ -41,6 +44,7 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
             <select name="sort" defaultValue="random" className="input !w-auto !py-1.5 text-sm" aria-label="Order"><option value="random">Random</option><option value="newest">Newest first</option><option value="sequential">Book order</option></select>
             <button className="btn btn-primary"><Play className="h-4 w-4" /> Practise</button>
           </form>} />
+      <TextFilter n={bad} where="in this pattern" />
       {stat && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[["Linked PYQs", stat.total], ["Questions attempted", `${stat.attempted} (${pct(stat.coverage)})`], ["Total attempts", stat.attempts], ["Accuracy", pct(stat.accuracy)], ["Mastery", stat.level.label]].map(([l, v]) => (

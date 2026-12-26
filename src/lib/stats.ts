@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { endOfToday, startOfToday, studyDate } from "./questions";
+import { textOk } from "./text-status";
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -32,7 +33,7 @@ export async function bankStats() {
   };
 }
 
-export async function userProgress(userId: string) {
+export async function userProgress(userId: string, skipUnverified = false) {
   const [bySubject] = await Promise.all([
     db.$queryRaw<
       { code: string; name: string; uniq: bigint; attempted: bigint; mastered: bigint; green: bigint; yellow: bigint; red: bigint; att: bigint; cor: bigint; avg_ms: number | null }[]
@@ -57,7 +58,7 @@ export async function userProgress(userId: string) {
     green: n(r.green), yellow: n(r.yellow), red: n(r.red), attempts: n(r.att), correct: n(r.cor),
     accuracy: n(r.att) ? n(r.cor) / n(r.att) : null, avgSec: r.avg_ms ? Number(r.avg_ms) / 1000 : null,
   }));
-  const live = { userId, suspended: false, retiredAt: null, question: { textStatus: { not: "UNRESOLVED" as const }, correctKey: { not: null } } };
+  const live = { userId, suspended: false, retiredAt: null, question: { AND: textOk(skipUnverified), textStatus: { not: "UNRESOLVED" as const }, correctKey: { not: null } } };
   const dueToday = await db.questionState.count({ where: { ...live, dueAt: { lte: endOfToday() } } });
   const overdue = await db.questionState.count({ where: { ...live, dueAt: { lt: startOfToday() } } });
   const cardsDue = await db.flashcard.count({ where: { userId, dueAt: { lte: endOfToday() } } });

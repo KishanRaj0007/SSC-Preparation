@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { apiUser } from "@/lib/auth";
+import { apiUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usableWhere } from "@/lib/questions";
+import { textOk } from "@/lib/text-status";
 
 const body = z.object({ questionId: z.string(), count: z.number().int().min(1).max(5).default(2) });
 
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!s) return NextResponse.json({ error: "session not found" }, { status: 404 });
   const q = await db.question.findUnique({ where: { id: p.data.questionId }, select: { chapterId: true, subjectId: true, patterns: { select: { patternId: true } } } });
   if (!q) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const base = { AND: [usableWhere(), { duplicateOfId: null, id: { notIn: s.questionIds }, states: { none: { userId: user.id, attempts: { gt: 0 } } } }] };
+  const base = { AND: [usableWhere(), textOk(settingsOf(user).skipUnverified), { duplicateOfId: null, id: { notIn: s.questionIds }, states: { none: { userId: user.id, attempts: { gt: 0 } } } }] };
   const pick = async (extra: object, n: number, not: string[] = []) => {
     const rows = await db.question.findMany({ where: { AND: [base, extra, not.length ? { id: { notIn: not } } : {}] }, select: { id: true }, take: 60 });
     return rows.map((r) => r.id).sort(() => Math.random() - 0.5).slice(0, n);

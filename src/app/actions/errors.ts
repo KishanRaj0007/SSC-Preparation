@@ -2,7 +2,7 @@
 import { ErrorCategory } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorWhere } from "@/lib/error-query";
 import { buildMock } from "@/lib/mock";
@@ -54,7 +54,7 @@ export async function errorToFlashcard(fd: FormData) {
 /** Bulk: make every matching question due now so it appears in today's revision. */
 export async function errorsToRevision(fd: FormData) {
   const u = await requireUser();
-  const rows = await db.errorEntry.findMany({ where: errorWhere(u.id, spOf(fd)), select: { questionId: true }, take: 500 });
+  const rows = await db.errorEntry.findMany({ where: errorWhere(u.id, spOf(fd), settingsOf(u).skipUnverified), select: { questionId: true }, take: 500 });
   const now = new Date();
   for (const r of rows) {
     await db.questionState.upsert({
@@ -71,7 +71,7 @@ export async function errorsMiniMock(fd: FormData) {
   const u = await requireUser();
   const n = Math.min(100, Math.max(5, Number(fd.get("count") ?? 25) || 25));
   const rows = await db.errorEntry.findMany({
-    where: { ...errorWhere(u.id, spOf(fd)), question: { ...(errorWhere(u.id, spOf(fd)).question as object), correctKey: { not: null } } },
+    where: { ...errorWhere(u.id, spOf(fd), settingsOf(u).skipUnverified), question: { ...(errorWhere(u.id, spOf(fd), settingsOf(u).skipUnverified).question as object), correctKey: { not: null } } },
     orderBy: [{ severity: "asc" }, { wrongCount: "desc" }], take: n, select: { questionId: true, question: { select: { subject: { select: { code: true } } } } },
   });
   if (!rows.length) redirect("/errors?empty=1");

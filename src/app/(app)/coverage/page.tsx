@@ -2,8 +2,9 @@ import { Play } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { MultiSelect } from "@/components/multi-select";
+import { TextFilter } from "@/components/text-filter";
 import { Bar, Card, Empty, HowTo, PageHeader, Stat, SUBJECT_SHORT, SubjectDot, cx, pct } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { BASIS_LABEL, type Basis, type CoverageRow, type CoverageStatus, DEFAULT_BASIS, LEVELS, coverageStatus, onBasis, subPatternCoverage } from "@/lib/coverage";
 
 export const metadata = { title: "Pattern coverage" };
@@ -28,7 +29,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const progress = known("progress", PROGRESS.map(([v]) => v)), sort = known("sort", SORTS.map(([v]) => v));
   const chapterIds = list(sp.chapter);
 
-  const every = await subPatternCoverage(user.id, { from, to });
+  const every = await subPatternCoverage(user.id, { from, to }, settingsOf(user).skipUnverified);
   const all = every.filter((r) => r.subject === subject);
   const level = LEVELS[basis];
   const statusOf = (r: CoverageRow) => coverageStatus(onBasis(r, basis)[0], basis);
@@ -137,6 +138,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           </div>
         </Form>
 
+        <TextFilter n={scoped.reduce((a, r) => a + r.unverified[basis], 0)} where={`among these ${unit}`} />
+
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Stat label="Sub-patterns" value={scoped.length} sub={scoped.length === all.length ? `${chapters.size} chapters` : `of ${all.length} in ${SUBJECT_SHORT[subject]}`} />
           <Stat label="Good" tone="green" value={count("green")} sub={`${level.green}+ ${unit}`} />
@@ -149,6 +152,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           : sort ? <Card title={`${rows.length} sub-patterns · ${SORTS.find(([k]) => k === sort)?.[1] ?? ""}`}>{table([...rows].sort(by[sort] ?? (() => 0)), true)}</Card>
           : [...chapters].filter(([, c]) => c.rows.length > 0).map(([id, c]) => (
             <Card key={id} title={c.name} action={<span className="flex flex-wrap justify-end gap-1.5 text-xs">
+              {c.all.some((r) => r.unverified[basis]) && <span className="chip" title="Questions whose text or options still need checking">{c.all.reduce((a, r) => a + r.unverified[basis], 0)} text unverified</span>}
               {(["green", "amber", "red"] as const).map((s) => <span key={s} className={cx("chip", CHIP[s][1])}>{c.all.filter((r) => statusOf(r) === s).length} {s === "red" ? "gaps" : CHIP[s][0].toLowerCase()}</span>)}
             </span>}>{table(c.rows, false)}</Card>
           ))}
@@ -179,7 +183,7 @@ function CoverageTable({ rows, basis, withChapter, practise }: { rows: CoverageR
             <tr key={r.id} className="border-t border-line align-middle">
               <td className="py-1.5 pr-2">
                 <Link prefetch={false} href={`/patterns/${r.slug}`} className="font-medium hover:text-violet">{r.name}</Link>
-                {(withChapter || r.parent) && <div className="text-[11px] text-faint">{withChapter ? r.chapter : r.parent}</div>}
+                {(withChapter || r.parent || r.unverified[basis] > 0) && <div className="text-[11px] text-faint">{withChapter ? r.chapter : r.parent}{r.unverified[basis] > 0 && <span className="text-warn">{withChapter || r.parent ? " · " : ""}{r.unverified[basis]} text unverified</span>}</div>}
               </td>
               {num("1", r.tier1)}{num("2", r.tier2)}{num("all", r.total)}
               <td className="text-right tabular-nums text-muted">{r.latest ?? "—"}</td>

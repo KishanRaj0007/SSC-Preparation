@@ -69,6 +69,7 @@ export function MultiSelect({ name, options, defaultValues = [], placeholder, cl
 export function MatchCount({ base = "/api/questions/count", extra = "" }: { base?: string; extra?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [n, setN] = useState<number | null>(null);
+  const [text, setText] = useState<{ unverified: number; skipped: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const form = ref.current?.closest("form");
@@ -84,7 +85,7 @@ export function MatchCount({ base = "/api/questions/count", extra = "" }: { base
         setBusy(true);
         try {
           const r = await fetch(`${base}?${qs}${extra}`, { signal: ctl.signal });
-          if (r.ok) setN((await r.json()).count);
+          if (r.ok) { const j = await r.json(); setN(j.count); setText(j); }
         } catch { /* aborted */ } finally { setBusy(false); }
       }, 250);
     };
@@ -93,9 +94,10 @@ export function MatchCount({ base = "/api/questions/count", extra = "" }: { base
     form.addEventListener("input", run);
     return () => { form.removeEventListener("change", run); form.removeEventListener("input", run); clearTimeout(t); };
   }, [base, extra]);
-  return (
+  return (<>
     <span ref={ref} className={`chip ${n === 0 ? "chip-red" : n != null && n < 10 ? "chip-yellow" : "chip-green"}`} title="Questions matching these filters (answerable ones only)">
       {n == null ? "counting…" : `${n.toLocaleString("en-IN")} match${busy ? "…" : ""}`}
     </span>
-  );
+    {!!text?.unverified && <span className="chip chip-yellow" title="Questions whose text or options still need checking">{text.unverified.toLocaleString("en-IN")} unverified {text.skipped ? "skipped" : "included"}</span>}
+  </>);
 }

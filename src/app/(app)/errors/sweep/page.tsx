@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Md } from "@/components/markdown";
 import { Empty, PageHeader, SubjectDot } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { errorQuery, errorWhere, ESP } from "@/lib/error-query";
@@ -13,7 +13,7 @@ export default async function Sweep({ searchParams }: { searchParams: Promise<ES
   const user = await requireUser();
   const sp = await searchParams;
   const i = Math.max(0, Number(sp.i ?? 0) || 0);
-  const where = errorWhere(user.id, sp);
+  const where = errorWhere(user.id, sp, settingsOf(user).skipUnverified);
   const [total, e] = await Promise.all([
     db.errorEntry.count({ where }),
     db.errorEntry.findFirst({ where, orderBy: [{ severity: "asc" }, { wrongCount: "desc" }, { id: "asc" }], skip: i, include: { question: { select: { id: true, text: true, options: true, correctKey: true, solution: true, subject: { select: { code: true } }, chapter: { select: { name: true } } } } } }),

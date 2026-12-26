@@ -1,11 +1,12 @@
 import "server-only";
 import { ErrorCategory, Prisma, SubjectCode } from "@prisma/client";
+import { textOk } from "./text-status";
 
 export type ESP = Record<string, string | string[] | undefined>;
 const arr = (v: string | string[] | undefined) => ([] as string[]).concat(v ?? []).flatMap((x) => x.split(",")).filter(Boolean);
 
 /** Error Notebook filters, shared by the page, bulk actions and exports. */
-export function errorWhere(userId: string, sp: ESP): Prisma.ErrorEntryWhereInput {
+export function errorWhere(userId: string, sp: ESP, skipUnverified = false): Prisma.ErrorEntryWhereInput {
   const subjects = arr(sp.subject) as SubjectCode[];
   const chapters = arr(sp.chapter);
   const patterns = arr(sp.pattern);
@@ -25,6 +26,7 @@ export function errorWhere(userId: string, sp: ESP): Prisma.ErrorEntryWhereInput
     ...(sp.relapsed === "1" ? { relapsed: true } : {}),
     ...(sp.qid ? { questionId: String(sp.qid) } : {}),
     question: {
+      AND: textOk(skipUnverified),
       ...(subjects.length ? { subject: { code: { in: subjects } } } : {}),
       ...(chapters.length ? { chapterId: { in: chapters } } : {}),
       ...(patterns.length ? { patterns: { some: { patternId: { in: patterns } } } } : {}),

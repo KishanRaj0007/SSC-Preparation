@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { sqlTextOk, unverifiedByPattern } from "@/lib/text-status";
 
 export type CoverageStatus = "red" | "amber" | "green";
 /** Which questions the status is judged on. */
@@ -21,6 +22,7 @@ export type CoverageRow = {
   id: string; slug: string; name: string; subject: string; parent: string | null; chapterId: string; chapter: string;
   tier1: number; tier2: number; total: number; latest: number | null;
   attempted: number; attempted1: number; attempted2: number; accuracy: number | null; answers: number;
+  unverified: Record<Basis, number>; // text or options still need checking
 };
 
 /** Questions and attempted questions of a row on the chosen basis. */
@@ -30,10 +32,12 @@ export const onBasis = (r: CoverageRow, b: Basis): [count: number, attempted: nu
 /**
  * Ranked sub-patterns (rules.seq, one per question) of every subject, with unique-PYQ counts by tier, newest year
  * and the user's progress, optionally for a range of exam years. Near-duplicates (duplicateOfId set)
- * and questions practice cannot use (unreadable, or without an answer key) are not counted.
+ * and questions practice cannot use (unreadable, or without an answer key) are not counted, nor are
+ * questions with unverified text when the user skips those; `unverified` reports them either way.
  */
-export async function subPatternCoverage(userId: string, years: { from?: number; to?: number } = {}): Promise<CoverageRow[]> {
+export async function subPatternCoverage(userId: string, years: { from?: number; to?: number } = {}, skipUnverified = false): Promise<CoverageRow[]> {
   const range = Prisma.sql`${years.from ? Prisma.sql`AND q."examYear" >= ${years.from}` : Prisma.empty} ${years.to ? Prisma.sql`AND q."examYear" <= ${years.to}` : Prisma.empty}`;
+  const badQuery = unverifiedByPattern(years);
   const rows = await db.$queryRaw<{
     id: string; slug: string; name: string; subject: string; parent: string | null; chapter_id: string; chapter: string;
     t1: bigint; t2: bigint; total: bigint; latest: number | null; att: bigint; att1: bigint; att2: bigint; answers: bigint | null; correct: bigint | null;
@@ -54,11 +58,12 @@ export async function subPatternCoverage(userId: string, years: { from?: number;
     LEFT JOIN "Pattern" pp ON pp.id=p."parentId"
     LEFT JOIN "QuestionPattern" qp ON qp."patternId"=p.id
     LEFT JOIN "Question" q ON q.id=qp."questionId" AND q."duplicateOfId" IS NULL
-      AND q."textStatus"<>'UNRESOLVED' AND q."answerStatus"<>'UNRESOLVED' AND q."correctKey" IS NOT NULL ${range}
+      AND q."textStatus"<>'UNRESOLVED' AND q."answerStatus"<>'UNRESOLVED' AND q."correctKey" IS NOT NULL ${range} ${sqlTextOk(skipUnverified)}
     LEFT JOIN "QuestionState" qs ON qs."questionId"=q.id AND qs."userId"=${userId}
     WHERE p.rules->>'seq' IS NOT NULL
     GROUP BY p.id, p.slug, p.name, s.code, s."order", pp.name, c.id, c.name, c."order"
     ORDER BY s."order", c."order", c.name, (p.rules->>'seq')::int`;
+  const bad = await badQuery;
   return rows.map((r) => {
     const answers = Number(r.answers ?? 0);
     return {
@@ -66,6 +71,7 @@ export async function subPatternCoverage(userId: string, years: { from?: number;
       tier1: Number(r.t1), tier2: Number(r.t2), total: Number(r.total), latest: r.latest,
       attempted: Number(r.att), attempted1: Number(r.att1), attempted2: Number(r.att2),
       answers, accuracy: answers ? Number(r.correct ?? 0) / answers : null,
+      unverified: bad.get(r.id) ?? { "1": 0, "2": 0, all: 0 },
     };
   });
 }

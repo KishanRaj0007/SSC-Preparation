@@ -4,6 +4,7 @@ import { addNoteTag, bulkNotes, deleteCollection, deleteNoteById, deleteTagEvery
 import { createCollection } from "@/app/actions/study";
 import { Md } from "@/components/markdown";
 import { NoteEditor } from "@/components/note-editor";
+import { TextFilter } from "@/components/text-filter";
 import { Card, Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
 import { requireUser, SUBJECTS } from "@/lib/auth";
 import { BOOKMARK_TAGS } from "@/lib/constants";
@@ -122,6 +123,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
         </div>
       </>}
 
+      {(tab === "bookmarks" || tab === "collections") && <TextFilter />}
       {tab === "bookmarks" && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <HowTo items={["Bookmark a question from the practice screen and pick a reason (e.g. Good Shortcut, Revise Before Exam).", "Each reason below opens a practice set of exactly those questions, or lists them in the question bank."]} />

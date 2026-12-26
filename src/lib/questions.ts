@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, SubjectCode, VStatus } from "@prisma/client";
 import { db } from "./db";
+import { TEXT_UNVERIFIED, textOk } from "./text-status";
 
 export type QFilter = {
   subject?: SubjectCode; // first of `subjects` (kept for older callers)
@@ -19,7 +20,7 @@ export type QFilter = {
   yearFrom?: number;
   yearTo?: number;
   tiers?: number[]; // 1, 2; 0 = tier not stated
-  verification?: "needs_review" | "answer_missing" | "solution_missing" | "unresolved" | "verified" | "ai";
+  verification?: "needs_review" | "text_unverified" | "answer_missing" | "solution_missing" | "unresolved" | "verified" | "ai";
   source?: string; // documentId
   q?: string;
   includeDuplicates?: boolean;
@@ -29,6 +30,7 @@ export type QFilter = {
   errorCategory?: string;
   errorSeverity?: string[];
   excludeIds?: string[];
+  skipUnverified?: boolean; // the user's setting; ignored when the verification filter asks for such questions
 };
 
 type SP = Record<string, string | string[] | undefined> | URLSearchParams;
@@ -146,11 +148,13 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
     case "errors": AND.push({ errors: { some: { userId, resolved: false } } }); break;
     case "inbank": AND.push(st({ inBank: true })); break;
   }
+  if (f.skipUnverified && f.verification !== "needs_review" && f.verification !== "text_unverified") AND.push(textOk(true));
   const review: VStatus[] = ["NEEDS_REVIEW"];
   switch (f.verification) {
     case "needs_review":
       AND.push({ OR: [{ textStatus: { in: review } }, { optionsStatus: { in: review } }, { answerStatus: { in: review } }, { solutionStatus: { in: review } }] });
       break;
+    case "text_unverified": AND.push(TEXT_UNVERIFIED); break;
     case "answer_missing": AND.push({ OR: [{ correctKey: null }, { answerStatus: "MISSING" }] }); break;
     case "solution_missing": AND.push({ OR: [{ solution: null }, { solutionStatus: "MISSING" }] }); break;
     case "unresolved": AND.push({ OR: [{ answerStatus: "UNRESOLVED" }, { textStatus: "UNRESOLVED" }] }); break;

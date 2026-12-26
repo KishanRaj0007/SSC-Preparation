@@ -5,12 +5,14 @@ import { bankMock, bankToCollection, bankToRevision } from "@/app/actions/bank";
 import { clearPracticeSessions, deletePracticeSession } from "@/app/actions/practice";
 import { FilterFields, SORT_OPTIONS } from "@/components/filter-fields";
 import { MatchCount } from "@/components/multi-select";
+import { TextFilter } from "@/components/text-filter";
 import { Card, ColorChip, Empty, HowTo, PageHeader, SubjectDot, VChip, fmt } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { BOOKMARK_TAGS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { buildWhere, endOfToday, filterQuery, parseFilter } from "@/lib/questions";
 import { plain } from "@/lib/plain";
+import { isTextUnverified, textOk } from "@/lib/text-status";
 
 export const metadata = { title: "Practice" };
 const PER = 40;
@@ -35,22 +37,23 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   const one = (k: string) => ([] as string[]).concat(sp[k] ?? [])[0];
   const page = Math.max(1, Number(one("page") ?? 1) || 1);
   const sort = one("sort") ?? "sequential";
-  const where = await buildWhere(user.id, parseFilter(sp));
+  const skip = settingsOf(user).skipUnverified;
+  const where = await buildWhere(user.id, { ...parseFilter(sp), skipUnverified: skip });
   const orderBy: Prisma.QuestionOrderByWithRelationInput[] = sort === "newest"
     ? [{ examDate: { sort: "desc", nulls: "last" } }, { examYear: { sort: "desc", nulls: "last" } }, { code: "asc" }]
     : [{ subject: { order: "asc" } }, { chapter: { order: "asc" } }, { sourceSection: "asc" }, { bookNumber: "asc" }];
 
   const [due, weak, slow, recent, bm, total, rows, collections] = await Promise.all([
-    db.questionState.count({ where: { userId: user.id, suspended: false, retiredAt: null, dueAt: { lte: endOfToday() } } }),
-    db.questionState.count({ where: { userId: user.id, color: { in: ["red", "yellow"] } } }),
-    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true } }),
+    db.questionState.count({ where: { userId: user.id, suspended: false, retiredAt: null, dueAt: { lte: endOfToday() }, question: textOk(skip) } }),
+    db.questionState.count({ where: { userId: user.id, color: { in: ["red", "yellow"] }, question: textOk(skip) } }),
+    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: textOk(skip) } }),
     db.practiceSession.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 12 }),
     db.$queryRaw<{ tag: string; n: bigint }[]>`SELECT unnest("bookmarkTags") tag, count(*) n FROM "QuestionState" WHERE "userId"=${user.id} AND bookmarked GROUP BY 1`,
     db.question.count({ where }),
     db.question.findMany({
       where, skip: (page - 1) * PER, take: PER, orderBy,
       select: {
-        id: true, code: true, text: true, examRaw: true, sourcePage: true, answerStatus: true, solutionStatus: true,
+        id: true, code: true, text: true, examRaw: true, sourcePage: true, answerStatus: true, solutionStatus: true, textStatus: true, optionsStatus: true,
         subject: { select: { code: true } }, chapter: { select: { name: true } }, examTier: true,
         states: { where: { userId: user.id }, select: { color: true, attempts: true, bookmarked: true } },
       },
@@ -79,12 +82,15 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         "Start practice launches a set straight from the filter. Show questions lists every matching question below (also unverified ones), with its code, source and verification status. Click one to open it.",
         "Below the list you can also start a timed mock, add all matches to a collection, or push them into today's revision: these use the filter you last applied with Show questions.",
         "Only answerable questions are served in practice (unresolved text or no answer key are left out) unless you pick that verification filter.",
+        "Skip unverified text is one switch for every tab. On: questions whose text or options still need checking (yellow chip) are left out of practice, revision, mocks and counts. To see only those, choose Text unverified in the verification filter.",
         "Order: sequential follows book/paper order, newest puts recent exams first, slowest/most-missed use your own history. Large sets come in batches; \"Next batch\" continues where you stopped.",
         "Hard cap: the question locks at your target time (Tier-I or Tier-II pace, from Settings) and whatever you selected is submitted. Silent timer hides the clock.",
         "After a miss, \"Test me on 2 similar\" adds two unseen PYQs of the same pattern straight after it.",
       ]} />
       {empty && <div className="card border-warn/40 p-4 text-sm">{EMPTY[empty] ?? "Nothing to practise for that selection."}</div>}
       {one("error") && <div className="card border-bad/40 p-3 text-sm text-bad">{one("error")}</div>}
+
+      <TextFilter />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {quick.map((q) => (
@@ -112,7 +118,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
             <label className="flex items-center gap-2 text-sm" title="Questions marked as repeats of another PYQ"><input type="checkbox" name="dupes" value="1" defaultChecked={one("dupes") === "1"} /> Include duplicates</label>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <MatchCount />
+            <MatchCount key={String(skip)} />
             <span className="ml-auto flex flex-wrap gap-2">
               <button formAction="/practice#questions" className="btn"><List className="h-4 w-4" /> Show questions</button>
               <button className="btn btn-primary"><Brain className="h-4 w-4" /> Start practice</button>
@@ -204,7 +210,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
                       </div>
                     </div>
                     <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                      <div className="flex gap-1"><VChip label="Ans" status={q.answerStatus} /><VChip label="Sol" status={q.solutionStatus} /></div>
+                      <div className="flex gap-1">{isTextUnverified(q) && <span className="chip chip-yellow">text unverified</span>}<VChip label="Ans" status={q.answerStatus} /><VChip label="Sol" status={q.solutionStatus} /></div>
                       <div className="flex items-center gap-1">{st?.bookmarked && <span className="chip chip-violet">★</span>}{st && st.attempts > 0 && <ColorChip color={st.color} />}</div>
                     </div>
                   </Link>

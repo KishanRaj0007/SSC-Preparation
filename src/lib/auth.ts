@@ -94,6 +94,7 @@ export type UserSettings = {
   streakMinutes?: number;
   dayTypes?: Record<string, DayType>; // "2027-01-05": "revision"
   silentTimer?: boolean;
+  skipUnverified?: boolean; // never serve questions whose text or options are marked "needs review"
   targetScore?: number; // Tier-II Paper-I target (out of 390)
   bufferDays?: number; // days before the exam kept free for pure revision (pacing)
   backup?: { driveEnabled?: boolean; driveDump?: boolean; driveJson?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
@@ -118,6 +119,7 @@ export const DEFAULT_SETTINGS = {
   streakMinutes: 5,
   dayTypes: {} as Record<string, DayType>,
   silentTimer: false,
+  skipUnverified: false,
   targetScore: 340,
   backup: { driveEnabled: false, driveDump: true, driveJson: true, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
 };

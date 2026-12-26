@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { textStatusByChapter } from "@/lib/text-status";
 import { MultiSelect } from "./multi-select";
 import { SUBJECT_SHORT } from "./ui";
 
@@ -9,7 +10,7 @@ export const STATUS_OPTIONS: [string, string][] = [
   ["errors", "Open in Error Notebook"], ["inbank", "In my revision bank"],
 ];
 export const VERIFY_OPTIONS: [string, string][] = [
-  ["", "Any verification"], ["verified", "Answer verified"], ["needs_review", "Needs review"], ["answer_missing", "Answer missing"],
+  ["", "Any verification"], ["verified", "Answer verified"], ["text_unverified", "Text unverified"], ["needs_review", "Needs review (any part)"], ["answer_missing", "Answer missing"],
   ["solution_missing", "Solution missing"], ["unresolved", "Unresolved"], ["ai", "AI-drafted solution"],
 ];
 
@@ -20,18 +21,20 @@ const one = (v: string | string[] | undefined) => arr(v)[0] ?? "";
 /** Shared filter inputs (GET form fields) for the practice builder, question bank and mock builder.
  *  Subject, chapter, pattern, year and tier accept several values at once. */
 export async function FilterFields({ sp, compact, hide = [] }: { sp: SP; compact?: boolean; hide?: string[] }) {
-  const [chapters, patterns, years] = await Promise.all([
+  const [chapters, patterns, years, text] = await Promise.all([
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, subject: { select: { code: true } }, _count: { select: { questions: true } } } }),
     db.pattern.findMany({ where: { parentId: null }, orderBy: [{ subject: { order: "asc" } }, { name: "asc" }], select: { id: true, name: true, frequency: true, subject: { select: { code: true } } } }),
     db.question.groupBy({ by: ["examYear"], where: { examYear: { not: null } }, orderBy: { examYear: "desc" } }),
+    textStatusByChapter(),
   ]);
+  const bad = new Map(text.map((t) => [t.id, t.unverified]));
   const sel = "input !py-2";
   const yearList = years.map((y) => y.examYear!).filter(Boolean);
   return (
     <div className={compact ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
       <MultiSelect name="subject" placeholder="All subjects" defaultValues={arr(sp.subject)} options={Object.entries(SUBJECT_SHORT).map(([k, v]) => ({ value: k, label: v }))} />
       <MultiSelect name="chapter" placeholder="All chapters" defaultValues={arr(sp.chapter)}
-        options={chapters.filter((c) => c._count.questions > 0).map((c) => ({ value: c.id, label: `${c.name} (${c._count.questions})`, group: SUBJECT_SHORT[c.subject.code] }))} />
+        options={chapters.filter((c) => c._count.questions > 0).map((c) => ({ value: c.id, label: `${c.name} (${c._count.questions}${bad.get(c.id) ? ` · ${bad.get(c.id)} unverified` : ""})`, group: SUBJECT_SHORT[c.subject.code] }))} />
       {!hide.includes("pattern") && (
         <MultiSelect name="pattern" placeholder="All patterns" defaultValues={arr(sp.pattern)}
           options={patterns.map((p) => ({ value: p.id, label: `${p.name}${p.frequency ? ` (${p.frequency})` : ""}`, group: SUBJECT_SHORT[p.subject.code] }))} />

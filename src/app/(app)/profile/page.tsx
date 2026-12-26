@@ -15,7 +15,7 @@ export default async function ProfilePage() {
   const user = await requireUser();
   const s = settingsOf(user);
   const [time, prog, mocks, solvedDays, attemptsTotal] = await Promise.all([
-    studyTime(user.id, s), userProgress(user.id),
+    studyTime(user.id, s), userProgress(user.id, s.skipUnverified),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null }, kind: "tier2" }, select: { score: true, maxScore: true } }),
     db.$queryRaw<{ d: string; n: bigint }[]>`SELECT to_char(("createdAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') d, count(*) n FROM "Attempt" WHERE "userId" = ${user.id} AND "createdAt" > now() - interval '372 days' GROUP BY 1`,
     db.attempt.count({ where: { userId: user.id } }),

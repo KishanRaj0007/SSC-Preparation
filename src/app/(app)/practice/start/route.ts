@@ -1,8 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { apiUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorWhere } from "@/lib/error-query";
+import { textOk } from "@/lib/text-status";
 import { buildWhere, endOfToday, filterQuery, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
 
 const SUBJ: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
@@ -22,7 +23,8 @@ export async function GET(req: NextRequest) {
   const offset = Math.max(0, Number(sp.get("offset") ?? 0) || 0);
   // a "next batch" excludes everything already served in the chain, so it must not also skip by offset
   const skip = sp.get("after") ? 0 : offset;
-  const f = parseFilter(sp);
+  const skipText = settingsOf(user).skipUnverified; // "Skip unverified text", for every mode but a single chosen question
+  const f = { ...parseFilter(sp), skipUnverified: skipText };
   let ids: string[] = [];
   let title = "Practice";
   let total = 0;
@@ -42,7 +44,7 @@ export async function GET(req: NextRequest) {
     const where: Prisma.QuestionStateWhereInput = {
       userId: user.id, suspended: false, retiredAt: null, ...dueWhere,
       ...(sev === "red" ? { color: "red" } : sev === "ry" ? { color: { in: ["red", "yellow"] } } : {}),
-      question: { textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) },
+      question: { AND: textOk(skipText), textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) },
     };
     const due = await db.questionState.findMany({ where, orderBy: [{ dueAt: "asc" }], select: { questionId: true, color: true } });
     total = due.length;
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
     // exactly what the Error Notebook filter shows (red first, most-missed first)
     const esp: Record<string, string[]> = {};
     for (const [k, v] of new URLSearchParams(sp.get("eq") ?? "")) (esp[k] ??= []).push(v);
-    const w = errorWhere(user.id, esp);
+    const w = errorWhere(user.id, esp, skipText);
     const rows = await db.errorEntry.findMany({
       where: { ...w, question: { ...(w.question as object), textStatus: { not: "UNRESOLVED" }, correctKey: { not: null } } },
       orderBy: [{ severity: "asc" }, { wrongCount: "desc" }, { updatedAt: "desc" }], take: limit, select: { questionId: true },
@@ -64,14 +66,14 @@ export async function GET(req: NextRequest) {
     title = `Error drill (${ids.length})`;
   } else if (mode === "speed") {
     const slow = await db.questionState.findMany({
-      where: { userId: user.id, needsSpeed: true, lastCorrect: true, ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}) },
+      where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: { AND: textOk(skipText), ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) } },
       orderBy: { avgTimeMs: "desc" }, take: Math.min(limit, rawLimit ? limit : 20), select: { questionId: true },
     });
     ids = slow.map((s) => s.questionId);
     title = "Speed drill (correct but slow / long method)";
   } else if (mode === "weak") {
     const weak = await db.questionState.findMany({
-      where: { userId: user.id, color: { in: ["red", "yellow"] }, ...(f.subjects?.length ? { question: { subject: { code: { in: f.subjects } } } } : {}) },
+      where: { userId: user.id, color: { in: ["red", "yellow"] }, question: { AND: textOk(skipText), ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) } },
       orderBy: [{ color: "asc" }, { lapses: "desc" }], take: limit, select: { questionId: true },
     });
     ids = weak.map((s) => s.questionId);

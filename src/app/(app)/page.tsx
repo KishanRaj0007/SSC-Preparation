@@ -18,7 +18,7 @@ export default async function Dashboard() {
   const user = await requireUser();
   const s = settingsOf(user);
   const [bank, prog, time, mission, leaks, untouched, mistakes, chapters, patterns, mocks, pace, lastSession, openMock] = await Promise.all([
-    bankStats(), userProgress(user.id), studyTime(user.id, s), dailyMission(user), markLeaks(user.id, s.targetSecondsT2),
+    bankStats(), userProgress(user.id, s.skipUnverified), studyTime(user.id, s), dailyMission(user), markLeaks(user.id, s.targetSecondsT2),
     untouchedChapters(user.id), recentMistakes(user.id), chapterStats(user.id), patternStats(user.id),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 5 }),
     paceStats(user.id, s.examDate),

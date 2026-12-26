@@ -3,12 +3,14 @@ import { CalendarPlus, Download, Layers, Play, Printer, Timer, Trash2, Zap } fro
 import Link from "next/link";
 import { deleteError, errorsMiniMock, errorsToRevision, errorToFlashcard, updateError } from "@/app/actions/errors";
 import { MultiSelect } from "@/components/multi-select";
+import { TextFilter } from "@/components/text-filter";
 import { Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { errorQuery, errorWhere, ESP } from "@/lib/error-query";
 import { plain } from "@/lib/plain";
+import { sqlTextOk, TEXT_UNVERIFIED } from "@/lib/text-status";
 
 export const metadata = { title: "Error notebook" };
 const arr = (v: string | string[] | undefined) => ([] as string[]).concat(v ?? []).filter(Boolean);
@@ -18,9 +20,10 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   const sp = await searchParams;
   const view = (sp.view as string) ?? "list";
-  const where = errorWhere(user.id, sp);
+  const skip = settingsOf(user).skipUnverified;
+  const where = errorWhere(user.id, sp, skip);
   const q = errorQuery(sp, ["view"]);
-  const [summary, entries, total, chapters, patterns, clusters, mock] = await Promise.all([
+  const [summary, entries, total, chapters, patterns, clusters, mock, unverified] = await Promise.all([
     db.$queryRaw<{ severity: string; resolved: boolean; untagged: boolean; n: bigint; relapsed: bigint }[]>`
       SELECT severity, resolved, category = 'UNTAGGED' AS untagged, count(*) n, count(*) FILTER (WHERE relapsed) relapsed FROM "ErrorEntry" WHERE "userId"=${user.id} GROUP BY 1,2,3`,
     view === "list" ? db.errorEntry.findMany({
@@ -35,13 +38,14 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
         SELECT e.*, q."chapterId", s.code AS subject, qp."patternId"
         FROM "ErrorEntry" e JOIN "Question" q ON q.id = e."questionId" JOIN "Subject" s ON s.id = q."subjectId"
         LEFT JOIN LATERAL (SELECT "patternId" FROM "QuestionPattern" WHERE "questionId" = q.id ORDER BY confidence DESC LIMIT 1) qp ON true
-        WHERE e."userId" = ${user.id} AND NOT e.resolved)
+        WHERE e."userId" = ${user.id} AND NOT e.resolved ${sqlTextOk(skip)})
       SELECT coalesce(o."patternId", o."chapterId") id, coalesce(p.name, c.name, 'Unsorted') name, CASE WHEN o."patternId" IS NOT NULL THEN 'pattern' ELSE 'chapter' END kind,
         min(o.subject) subject, count(*) n, count(*) FILTER (WHERE o.severity = 'red') red, sum(o."wrongCount") wrongs,
         count(*) FILTER (WHERE o.category = 'UNTAGGED') untagged, mode() WITHIN GROUP (ORDER BY o.category) topcat
       FROM open o LEFT JOIN "Pattern" p ON p.id = o."patternId" LEFT JOIN "Chapter" c ON c.id = o."chapterId"
       GROUP BY 1, 2, 3 ORDER BY count(*) FILTER (WHERE o.severity = 'red') DESC, count(*) DESC LIMIT 60` : Promise.resolve([]),
     sp.mock ? db.mockAttempt.findFirst({ where: { id: String(sp.mock), userId: user.id }, select: { title: true } }) : null,
+    db.errorEntry.count({ where: { AND: [errorWhere(user.id, sp), { question: TEXT_UNVERIFIED }] } }),
   ]);
   const sum = (f: (r: (typeof summary)[number]) => boolean) => summary.filter(f).reduce((a, r) => a + Number(r.n), 0);
   const open = { red: sum((r) => !r.resolved && r.severity === "red"), yellow: sum((r) => !r.resolved && r.severity === "yellow"), untagged: sum((r) => !r.resolved && r.untagged), resolved: sum((r) => r.resolved), relapsed: summary.filter((r) => !r.resolved).reduce((a, r) => a + Number(r.relapsed), 0) };
@@ -63,6 +67,8 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
       ]} />
 
       {mock && <div className="card border-violet/40 p-3 text-sm"><b>Post-mock triage: {mock.title}.</b> Tag each mistake with a reason below. Untagged ones are listed first. <Link href="/errors" className="ml-2 text-violet">Clear</Link></div>}
+
+      <TextFilter n={unverified} where="in these mistakes" />
 
       <form className="card space-y-3 p-4">
         <input type="hidden" name="view" value={view} />

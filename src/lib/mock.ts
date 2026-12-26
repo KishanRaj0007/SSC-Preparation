@@ -3,6 +3,7 @@ import { Prisma, SubjectCode } from "@prisma/client";
 import { settingsOf, targetSec } from "./auth";
 import { db } from "./db";
 import { recordAttempt } from "./practice";
+import { textOk } from "./text-status";
 
 export type MockSection = {
   key: string;
@@ -90,6 +91,7 @@ export async function buildMock(userId: string, title: string, cfg: MockConfig, 
 
   if (!opts.questionIds) {
     layout = [];
+    const skipText = settingsOf(await db.user.findUniqueOrThrow({ where: { id: userId }, select: { settings: true } })).skipUnverified;
     // never repeat a question across full-length mocks
     const used = FULL_KINDS.includes(kind)
       ? (await db.mockAttempt.findMany({ where: { userId, kind: { in: FULL_KINDS } }, select: { questionIds: true } })).flatMap((m) => m.questionIds)
@@ -104,6 +106,7 @@ export async function buildMock(userId: string, title: string, cfg: MockConfig, 
       const base: Prisma.QuestionWhereInput = {
         AND: [
           usable,
+          textOk(skipText),
           { subject: { code: sec.subject } },
           sec.chapterIds?.length ? { chapterId: { in: sec.chapterIds } } : {},
           sec.patternIds?.length ? { patterns: { some: { patternId: { in: sec.patternIds } } } } : {},

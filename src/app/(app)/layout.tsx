@@ -1,17 +1,18 @@
 import { Moon } from "lucide-react";
 import { toggleTheme } from "@/app/actions/prefs";
 import { Shell } from "@/components/shell";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { endOfToday } from "@/lib/questions";
 import { studyTime } from "@/lib/stats";
+import { textOk } from "@/lib/text-status";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const [due, cards, theory, time] = await Promise.all([
-    db.questionState.count({ where: { userId: user.id, suspended: false, dueAt: { lte: endOfToday() } } }),
+    db.questionState.count({ where: { userId: user.id, suspended: false, dueAt: { lte: endOfToday() }, question: textOk(settingsOf(user).skipUnverified) } }),
     db.flashcard.count({ where: { userId: user.id, dueAt: { lte: endOfToday() } } }),
     db.theoryState.count({ where: { userId: user.id, dueAt: { lte: endOfToday() } } }),
     studyTime(user.id),

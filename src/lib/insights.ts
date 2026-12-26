@@ -3,6 +3,7 @@ import { settingsOf } from "./auth";
 import { db } from "./db";
 import { studyDate, startOfToday } from "./questions";
 import { chapterStats, patternStats, todayProgress, userProgress } from "./stats";
+import { textOk } from "./text-status";
 
 export type MissionItem = {
   key: string;
@@ -38,14 +39,14 @@ export async function dailyMission(user: { id: string; settings: unknown }): Pro
   const dayType = s.dayTypes[studyDate()] ?? "normal";
   const sod = startOfToday();
   const [prog, patterns, chapters, today, patToday, errToday, redOpen, slow] = await Promise.all([
-    userProgress(user.id),
+    userProgress(user.id, s.skipUnverified),
     patternStats(user.id),
     chapterStats(user.id),
     todayProgress(user.id),
     db.$queryRaw<{ id: string; n: bigint }[]>`SELECT qp."patternId" id, count(*) n FROM "Attempt" a JOIN "QuestionPattern" qp ON qp."questionId" = a."questionId" WHERE a."userId" = ${user.id} AND a."createdAt" >= ${sod} GROUP BY 1`,
     db.$queryRaw<{ n: bigint }[]>`SELECT count(*) n FROM "Attempt" a JOIN "ErrorEntry" e ON e."questionId" = a."questionId" AND e."userId" = a."userId" WHERE a."userId" = ${user.id} AND a."createdAt" >= ${sod} AND a."attemptNo" > 1`,
-    db.errorEntry.count({ where: { userId: user.id, resolved: false, severity: "red", question: { correctKey: { not: null }, textStatus: { not: "UNRESOLVED" } } } }),
-    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true } }),
+    db.errorEntry.count({ where: { userId: user.id, resolved: false, severity: "red", question: { AND: textOk(s.skipUnverified), correctKey: { not: null }, textStatus: { not: "UNRESOLVED" } } } }),
+    db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: textOk(s.skipUnverified) } }),
   ]);
   const pt = (id: string) => Number(patToday.find((x) => x.id === id)?.n ?? 0);
   const items: MissionItem[] = [];
