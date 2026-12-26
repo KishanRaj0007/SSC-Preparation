@@ -1,7 +1,7 @@
 import { ErrorCategory } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { apiUser, settingsOf } from "@/lib/auth";
+import { apiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 
@@ -17,7 +17,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("flashcard"), questionId: z.string() }),
   z.object({ action: z.literal("suspend"), questionId: z.string() }),
   z.object({ action: z.literal("due-now"), questionId: z.string() }),
-  z.object({ action: z.literal("bank"), questionId: z.string() }), // add to the long-term revision bank (60-day loop)
+  z.object({ action: z.literal("bank"), questionId: z.string(), on: z.boolean() }), // mark / unmark as an Up-solve problem
   z.object({ action: z.literal("retire"), questionId: z.string() }), // mastered: leave revision for good (undo with the same action)
   z.object({ action: z.literal("long-method"), questionId: z.string() }), // solved, but the long way: queue for the speed drill
 ]);
@@ -70,15 +70,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     case "bank": {
-      const ladder = settingsOf(user).intervals;
-      const gap = ladder[ladder.length - 1];
-      const dueAt = new Date(Date.now() + gap * 864e5);
-      await db.questionState.upsert({
-        where: key,
-        create: { userId: user.id, questionId: d.questionId, inBank: true, stage: ladder.length, intervalDays: gap, dueAt },
-        update: { inBank: true, stage: ladder.length, intervalDays: gap, dueAt, suspended: false, retiredAt: null },
-      });
-      return NextResponse.json({ ok: true, dueAt });
+      // only a mark: the revision schedule set by the answers is left alone
+      await db.questionState.upsert({ where: key, create: { userId: user.id, questionId: d.questionId, inBank: d.on }, update: { inBank: d.on } });
+      return NextResponse.json({ ok: true, inBank: d.on });
     }
     case "retire": {
       const s = await db.questionState.findUnique({ where: key });

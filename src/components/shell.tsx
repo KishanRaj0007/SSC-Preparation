@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, BookOpen, Brain, CalendarDays, Flame, Gauge, GraduationCap, Layers, LayoutDashboard, Library,
+  BarChart3, BookOpen, Brain, CalendarDays, Flame, Gauge, GraduationCap, Layers, LayoutDashboard, Library, ListChecks,
   Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ const NAV = [
     { href: "/", label: "Command Centre", icon: LayoutDashboard },
     { href: "/revision", label: "Revision", icon: Repeat, badge: "due" as const },
     { href: "/practice", label: "Practice & Question Bank", icon: Target },
+    { href: "/upsolve", label: "Up-solve Problems", icon: ListChecks },
   ]},
   { group: "Learn", items: [
     { href: "/papers", label: "CGL Papers", icon: ScrollText },

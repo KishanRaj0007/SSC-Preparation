@@ -23,7 +23,6 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Smooth backlog", "Spreads overdue reviews over 5–7 days, red first, within your daily cap."],
     ["Pull ahead", "Brings reviews from the next 14 days forward when you have spare time."],
     ["Retire / mastered", "From the practice screen: Retire takes a question out of revision for good (undo any time)."],
-    ["Revision bank", "Add to revision bank parks a question on the 60-day loop without testing it now."],
     ["Daily sweep", "Theory recall → flashcards → due PYQs, one after another.", "/revision/sweep"],
     ["Speed drill", "Questions you got right but slowly (or by the long method), with a live count."],
   ]},
@@ -35,8 +34,13 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Hard cap & silent timer", "Hard cap auto-submits at the target time; silent timer hides the clock (time is still recorded)."],
     ["Hide unverified questions", "One switch, shown in every tab that serves questions and on the practice screen itself (there it also works on the set you are solving). On: questions whose text or options still need checking are left out of practice, revision, papers, mocks and error drills. Verification → Unverified by chapter shows how many each chapter has.", "/review?tab=chapters"],
     ["After a miss", "Test me on 2 similar PYQs (same pattern, else same chapter), Error Notebook panel with fix and trap notes."],
-    ["Flags", "Bookmark with a reason, Solved via long method (keeps it in the speed queue), Retire, Add to revision bank, Make flashcard."],
+    ["Flags", "Bookmark with a reason, Solved via long method (keeps it in the speed queue), Retire, Add to Up-solve (press again to undo), Make flashcard."],
     ["Sessions", "Resume or delete a session, or clear finished ones; attempts and progress are kept."],
+  ]},
+  { title: "Up-solve Problems", href: "/upsolve", features: [
+    ["Your own list", "Every problem you marked with Add to Up-solve on the practice screen. Marking or removing one never changes its revision date."],
+    ["Least revised first", "A set starts with the problems you have solved again the fewest times; among equals, the one you have not seen for longest."],
+    ["Filters and counts", "All the Practice filters, any number of questions, and Revised at most. Shows how many problems you have and how often each was revised (every solve after the first, in any tab)."],
   ]},
   { title: "CGL Papers", href: "/papers", features: [
     ["Per shift", "Status, your practice score per section, hide completed, Untimed practice or Timed simulation (recorded in Mock History)."],

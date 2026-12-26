@@ -7,7 +7,7 @@ export const STATUS_OPTIONS: [string, string][] = [
   ["", "Any status"], ["unattempted", "Unattempted"], ["attempted", "Attempted"], ["incorrect", "Last attempt wrong"],
   ["red", "Red (weak)"], ["yellow", "Yellow"], ["green", "Green"], ["guessed", "Guessed before"], ["slow", "Too slow"],
   ["bookmarked", "Bookmarked"], ["due", "Due today"], ["overdue", "Overdue"], ["mastered", "Mastered"], ["unmastered", "Not mastered"],
-  ["errors", "Open in Error Notebook"], ["inbank", "In my revision bank"],
+  ["errors", "Open in Error Notebook"], ["inbank", "Marked Up-solve"],
 ];
 export const VERIFY_OPTIONS: [string, string][] = [
   ["", "Any verification"], ["verified", "Answer verified"], ["text_unverified", "Text unverified"], ["needs_review", "Needs review (any part)"], ["answer_missing", "Answer missing"],

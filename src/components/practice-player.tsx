@@ -1,6 +1,6 @@
 "use client";
 import {
-  Archive, ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CalendarPlus, Check, ChevronDown, Copy, EyeOff, Eye, FileImage, Flag, Lightbulb, NotebookPen, Pause, Play,
+  Archive, ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, ListChecks, ListPlus, Check, ChevronDown, Copy, EyeOff, Eye, FileImage, Flag, Lightbulb, NotebookPen, Pause, Play,
   Plus, SkipForward, StickyNote, Timer, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -299,7 +299,8 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
                 </div>
               </div>
             ) : (
-              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} onSimilar={similar} injected={injected[id]} />
+              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} onSimilar={similar} injected={injected[id]}
+                onUpsolve={(on) => setCache((c) => ({ ...c, [id]: { ...c[id], state: { ...(c[id].state ?? { attempts: 0, color: "none", bookmarked: false }), inBank: on } } }))} />
             )}
 
             {showPage && cur.pageImage && (
@@ -343,7 +344,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   );
 }
 
-function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number; onSimilar: () => void; injected?: string }) {
+function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onUpsolve }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number; onSimilar: () => void; injected?: string; onUpsolve: (on: boolean) => void }) {
   const sol = q.solution;
   const [cat, setCat] = useState<string | null>(null);
   const [why, setWhy] = useState("");
@@ -352,7 +353,7 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: {
   const [note, setNote] = useState(q.note ?? "");
   const [bm, setBm] = useState(!!q.state?.bookmarked);
   const [tags, setTags] = useState<string[]>(q.state?.bookmarkTags ?? []);
-  const [bank, setBank] = useState(!!q.state?.inBank);
+  const bank = !!q.state?.inBank; // kept by the player, so it is still right after moving away and back
   const [retired, setRetired] = useState(!!q.state?.retired);
   const [longM, setLongM] = useState(!!q.state?.longMethod);
   const [showAlt, setShowAlt] = useState(false);
@@ -372,7 +373,11 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: {
     setTags(r.tags); setBm(r.bookmarked);
   };
   const card = async () => { await post("/api/qa", { action: "flashcard", questionId: q.question.id }); setSaved("Flashcard created"); };
-  const addBank = async () => { await post("/api/qa", { action: "bank", questionId: q.question.id }); setBank(true); setSaved("In your revision bank: back in 60 days, then every 60 days"); };
+  const toggleUpsolve = async () => {
+    const r = await post("/api/qa", { action: "bank", questionId: q.question.id, on: !bank });
+    onUpsolve(r.inBank);
+    setSaved(r.inBank ? "Added to Up-solve. Its normal revision date is unchanged." : "Removed from Up-solve");
+  };
   const retire = async () => { const r = await post("/api/qa", { action: "retire", questionId: q.question.id }); setRetired(r.retired); setSaved(r.retired ? "Retired: it will not come back in revision" : "Back in revision"); };
   const longMethod = async () => { const r = await post("/api/qa", { action: "long-method", questionId: q.question.id }); setLongM(r.longMethod); setSaved(r.longMethod ? "Queued for the speed drill until you solve it in time" : "Long-method flag removed"); };
 
@@ -464,7 +469,9 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: {
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-ghost btn-sm" onClick={toggleBm}>{bm ? <BookmarkCheck size={14} className="text-violet" /> : <Bookmark size={14} />} {bm ? "Bookmarked" : "Bookmark"}</button>
         <button className="btn btn-ghost btn-sm" onClick={card}><Plus size={14} /> Flashcard</button>
-        <button className="btn btn-ghost btn-sm" onClick={addBank} disabled={bank} title="Puts it on the 60-day loop of the revision ladder"><CalendarPlus size={14} /> {bank ? "In revision bank" : "Add to revision bank"}</button>
+        <button className="btn btn-ghost btn-sm" onClick={toggleUpsolve} title={bank ? "Take it out of the Up-solve tab" : "Keep it in the Up-solve tab to practise again. The revision schedule does not change."}>{bank ? <ListChecks size={14} className="text-violet" /> : <ListPlus size={14} />} {bank ? "In Up-solve (undo)" : "Add to Up-solve"}</button>
+        {/* the state was read before this answer, so its attempts = times solved again, this one included */}
+        {bank && <span className="chip chip-violet">revised {q.state?.attempts ?? 0}×</span>}
         {res.correct && <button className={cx("btn btn-ghost btn-sm", longM && "border-warn text-warn")} onClick={longMethod} title="Solved, but with a long method: practise it again in the speed drill"><Timer size={14} /> {longM ? "Long method ✓" : "Solved via long method"}</button>}
         <button className="btn btn-ghost btn-sm" onClick={retire} title="Mastered for good: stop showing it in revision (undo any time)"><Archive size={14} /> {retired ? "Retired (undo)" : "Retire"}</button>
         {q.pageImage && <button className="btn btn-ghost btn-sm" onClick={onShowPage}><Eye size={14} /> Original page</button>}

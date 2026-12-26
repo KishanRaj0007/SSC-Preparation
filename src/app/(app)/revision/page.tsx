@@ -29,7 +29,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
     db.flashcard.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.theoryState.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: textOk(s.skipUnverified) } }),
-    db.questionState.count({ where: { ...live, inBank: true } }),
+    db.questionState.count({ where: { userId: user.id, inBank: true } }),
     db.questionState.count({ where: { userId: user.id, retiredAt: { not: null } } }),
     db.questionState.count({ where: { ...live, dueAt: { lte: eod }, question: TEXT_UNVERIFIED } }),
   ]);
@@ -59,7 +59,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
         <>Every question you answer gets a place on the ladder <b>{s.intervals.join(" → ")}</b> days. A clean, quick, sure answer climbs one step. Right but slow, unsure or with a hint stays on the same step. Wrong, skipped or guessed goes back to tomorrow. After the top step it comes back every {s.intervals[s.intervals.length - 1]} days for ever.</>,
         <><b>Due today</b> and <b>Overdue</b> are counted separately. If the backlog is big, <b>Smooth backlog</b> spreads overdue items over the next 5–7 days without going over your daily cap (red first).</>,
         <>The launcher below starts a session with <b>exactly the number due</b>, or the count you choose, filtered by severity and subject. <b>Pull ahead</b> brings upcoming reviews into today.</>,
-        <>In the player: <b>Retire</b> removes a question you have truly mastered; <b>Add to revision bank</b> puts any question on the 60-day loop; <b>Long method</b> sends it to the speed drill.</>,
+        <>In the player: <b>Retire</b> removes a question you have truly mastered; <b>Add to Up-solve</b> keeps a question in the Up-solve tab without changing its revision date; <b>Long method</b> sends it to the speed drill.</>,
         <><b>Daily sweep</b> chains Theory recall → Flashcards → Due PYQs in one go.</>,
       ]} />
       {sp.smoothed && <div className="card border-ok/40 p-3 text-sm text-ok">Spread {sp.smoothed} overdue reviews over today and the next {sp.days} days.</div>}
@@ -99,7 +99,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
             <Link href="/practice/start?mode=speed" prefetch={false} className="flex items-center gap-2 hover:text-violet"><Zap className="h-4 w-4" /> Speed drill: correct but slow / long method <b className="ml-auto">{speed}</b></Link>
             <Link href="/flashcards/review" className="flex items-center gap-2 hover:text-violet"><Layers className="h-4 w-4" /> Flashcards due <b className="ml-auto">{cards}</b></Link>
             <Link href="/theory/review" className="flex items-center gap-2 hover:text-violet"><Sparkles className="h-4 w-4" /> Theory recall due <b className="ml-auto">{theory}</b></Link>
-            <p className="text-xs text-muted">{bank} in your revision bank · {retired} retired as mastered.</p>
+            <p className="text-xs text-muted"><Link href="/upsolve" className="text-violet hover:underline">{bank} in Up-solve</Link> · {retired} retired as mastered.</p>
           </div>
         </Card>
       </div>

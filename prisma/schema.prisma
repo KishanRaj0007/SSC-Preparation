@@ -493,7 +493,7 @@ model QuestionState {
   needsSpeed   Boolean  @default(false)
   longMethod   Boolean  @default(false) // solved correctly but via a long method
   manualDue    Boolean  @default(false)
-  inBank       Boolean  @default(false) // added to the long-term revision bank by hand
+  inBank       Boolean  @default(false) // marked "Up-solve" by hand (the Up-solve tab)
   retiredAt    DateTime? // removed from revision for good ("Retire / mastered")
   bookmarkTags String[] // reasons: shortcut, tricky, calc-heavy, revise-before-exam, disputed-key
   wrongStreak  Int      @default(0)

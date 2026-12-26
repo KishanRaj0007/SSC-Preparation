@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { errorWhere } from "@/lib/error-query";
 import { countFor, COUNT_TABS, MAX_SET, parseCount } from "@/lib/set-size";
 import { textOk } from "@/lib/text-status";
-import { buildWhere, endOfToday, filterQuery, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
+import { buildWhere, endOfToday, filterQuery, LEAST_REVISED, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
 
 const SUBJ: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
 
 /**
  * GET /practice/start?mode=…&filters… → creates a practice session and opens the player.
  * Modes: single · revision · speed · weak · errors · custom/mixed/chapter/pattern/paper (filtered sets).
+ * upsolve: the problems marked by hand, least revised first unless another order is chosen.
  * How many: `limit` (empty or "all" = every match, up to MAX_SET); without it, the number the user last used.
  * `go` holds the rest of the query when a button shares the tab's number box (see SetSizeBar).
  * Unanswerable questions (unresolved text, no answer key) are never included unless a verification filter asks for them.
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
   const skip = sp.get("after") ? 0 : offset;
   const skipText = saved.skipUnverified; // "Hide unverified questions", for every mode but a single chosen question
   const f = { ...parseFilter(sp), skipUnverified: skipText };
+  if (mode === "upsolve") f.upsolve = true;
   let ids: string[] = [];
   let title = "Practice";
   let total = 0;
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
     ids = weak.map((s) => s.questionId);
     title = "Weak-question practice";
   } else {
-    const allowUnusable = f.verification === "unresolved" || f.verification === "answer_missing";
+    const allowUnusable = f.upsolve || f.verification === "unresolved" || f.verification === "answer_missing";
     if (mode === "errors" && !f.status) f.status = "errors";
     const after = sp.get("after");
     if (after) {
@@ -95,13 +97,15 @@ export async function GET(req: NextRequest) {
       f.excludeIds = chain;
     }
     const where: Prisma.QuestionWhereInput = { AND: [await buildWhere(user.id, f), usableWhere(allowUnusable)] };
-    const sort = sp.get("sort") ?? (sp.get("order") === "random" || mode === "mixed" ? "random" : mode === "paper" ? "paper" : "sequential");
+    const sort = sp.get("sort") ?? (mode === "upsolve" ? "least" : sp.get("order") === "random" || mode === "mixed" ? "random" : mode === "paper" ? "paper" : "sequential");
     total = await db.question.count({ where });
     if (sort === "random") {
       const rows = await db.question.findMany({ where, select: { id: true }, take: 8000 });
       ids = rows.map((r) => r.id);
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       ids = ids.slice(0, limit);
+    } else if (sort === "least" && f.upsolve) {
+      ids = (await db.questionState.findMany({ where: { userId: user.id, inBank: true, question: where }, orderBy: LEAST_REVISED, skip, take: limit, select: { questionId: true } })).map((s) => s.questionId);
     } else if (sort === "slowest" || sort === "missed") {
       const st = await db.questionState.findMany({
         where: { userId: user.id, attempts: { gt: 0 }, question: where },
@@ -118,7 +122,8 @@ export async function GET(req: NextRequest) {
       const rows = await db.question.findMany({ where, select: { id: true }, orderBy, skip, take: limit });
       ids = rows.map((r) => r.id);
     }
-    if (f.paper) title = `${f.paper}${f.subject ? ` · ${SUBJ[f.subject]}` : ""}`;
+    if (f.upsolve) title = "Up-solve";
+    else if (f.paper) title = `${f.paper}${f.subject ? ` · ${SUBJ[f.subject]}` : ""}`;
     else if (f.patternIds?.length) title = `Pattern: ${(await db.pattern.findMany({ where: { id: { in: f.patternIds } }, select: { name: true } })).map((p) => p.name).join(" + ")}`;
     else if (f.chapterIds?.length) title = `${(await db.chapter.findMany({ where: { id: { in: f.chapterIds } }, select: { name: true } })).map((c) => c.name).join(" + ")}`;
     else if (mode === "errors") title = "Error drill";

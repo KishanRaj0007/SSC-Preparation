@@ -30,6 +30,8 @@ export type QFilter = {
   errorCategory?: string;
   errorSeverity?: string[];
   excludeIds?: string[];
+  upsolve?: boolean; // only the problems the user marked "Up-solve"
+  maxRevised?: number; // with upsolve: revised at most this many times
   skipUnverified?: boolean; // the user's setting; ignored when the verification filter asks for such questions
 };
 
@@ -72,6 +74,8 @@ export function parseFilter(sp: SP): QFilter {
     bookmarkTag: g("btag"),
     errorCategory: g("ecat"),
     errorSeverity: all("esev").length ? all("esev") : undefined,
+    upsolve: g("upsolve") === "1",
+    maxRevised: /^\d+$/.test(g("maxrev") ?? "") ? Number(g("maxrev")) : undefined,
   };
 }
 
@@ -110,7 +114,8 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   };
   const AND: Prisma.QuestionWhereInput[] = [];
   // a paper is shown whole: a question SSC repeated from another paper still belongs to this one
-  if (!f.includeDuplicates && !f.paper) AND.push({ duplicateOfId: null });
+  // and a problem marked Up-solve is always shown, repeat or not
+  if (!f.includeDuplicates && !f.paper && !f.upsolve) AND.push({ duplicateOfId: null });
   if (f.subjects?.length) AND.push({ subject: { code: { in: f.subjects } } });
   if (f.chapterIds?.length) AND.push({ chapterId: { in: f.chapterIds } });
   if (f.topicId) AND.push({ topicId: f.topicId });
@@ -133,6 +138,8 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   if (f.collectionId) AND.push({ collectionItems: { some: { collectionId: f.collectionId } } });
   const now = new Date();
   const st = (w: Prisma.QuestionStateWhereInput) => ({ states: { some: { userId, ...w } } });
+  // revised = solved again after the first time, so "at most n times" is n + 1 attempts
+  if (f.upsolve) AND.push(st({ inBank: true, ...(f.maxRevised != null ? { attempts: { lte: f.maxRevised + 1 } } : {}) }));
   switch (f.status) {
     case "unattempted": AND.push({ states: { none: { userId, attempts: { gt: 0 } } } }); break;
     case "attempted": AND.push(st({ attempts: { gt: 0 } })); break;
@@ -168,6 +175,9 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   void now;
   return { AND };
 }
+
+/** Up-solve order: least revised first; among equals, the one not seen for longest. */
+export const LEAST_REVISED = [{ attempts: "asc" }, { lastAttemptAt: { sort: "asc", nulls: "first" } }] satisfies Prisma.QuestionStateOrderByWithRelationInput[];
 
 /** Study-day boundaries in IST regardless of the server's timezone; a day may start at e.g. 4 am. */
 const IST_MS = 5.5 * 3600e3;
