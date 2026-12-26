@@ -11,12 +11,12 @@ const NAV = [
   { group: "Today", items: [
     { href: "/", label: "Command Centre", icon: LayoutDashboard },
     { href: "/revision", label: "Revision", icon: Repeat, badge: "due" as const },
-    { href: "/practice", label: "Practice & Question Bank", icon: Target },
+    { href: "/patterns", label: "Patterns", icon: Layers },
     { href: "/upsolve", label: "Up-solve Problems", icon: ListChecks },
   ]},
   { group: "Learn", items: [
     { href: "/papers", label: "CGL Papers", icon: ScrollText },
-    { href: "/patterns", label: "Patterns", icon: Layers },
+    { href: "/practice", label: "Practice & Question Bank", icon: Target },
     { href: "/coverage", label: "Pattern Coverage", icon: Gauge },
     { href: "/theory", label: "Theory Studio", icon: BookOpen },
     { href: "/flashcards", label: "Flashcards", icon: Brain, badge: "cards" as const },
