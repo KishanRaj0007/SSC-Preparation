@@ -46,7 +46,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
   const list = (rows: typeof graded, tone: string) => rows.length === 0 ? <p className="text-sm text-faint">None.</p> : (
     <ul className="scroll-thin max-h-64 space-y-1 overflow-y-auto pr-1 text-sm">
-      {rows.map((c) => <li key={c.id} className="flex justify-between gap-2"><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}&status=${tone === "green" ? "" : "incorrect"}&limit=15`} className="truncate hover:text-violet"><SubjectDot code={c.subject} /> {c.name}</Link><span className="shrink-0 tabular-nums text-muted">{pct(c.accuracy)} · {c.attempts}</span></li>)}
+      {rows.map((c) => <li key={c.id} className="flex justify-between gap-2"><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}&status=${tone === "green" ? "" : "incorrect"}`} className="truncate hover:text-violet"><SubjectDot code={c.subject} /> {c.name}</Link><span className="shrink-0 tabular-nums text-muted">{pct(c.accuracy)} · {c.attempts}</span></li>)}
     </ul>
   );
 
@@ -116,7 +116,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   <Link href={`/errors?category=${e.category}`} className="w-44 truncate hover:text-violet">{ERROR_LABEL[e.category] ?? e.category}</Link>
                   <div className="h-2 flex-1 overflow-hidden rounded bg-panel-2"><div className="h-full rounded bg-crimson" style={{ width: `${(100 * e.open) / Math.max(1, errs[0].open + errs[0].resolved)}%` }} /></div>
                   <span className="w-24 text-right text-xs tabular-nums">{e.open} open · {e.resolved} fixed</span>
-                  {e.open > 0 && <Link prefetch={false} href={`/practice/start?mode=errors&eq=${encodeURIComponent(`category=${e.category}`)}&limit=20`} className="text-xs text-violet">drill</Link>}
+                  {e.open > 0 && <Link prefetch={false} href={`/practice/start?mode=errors&eq=${encodeURIComponent(`category=${e.category}`)}`} className="text-xs text-violet">drill</Link>}
                 </li>))}</ul>
             )}
           </Card>

@@ -68,7 +68,7 @@ export default async function FlashcardsPage({ searchParams }: { searchParams: P
           {sp.subject && <input type="hidden" name="subject" value={sp.subject} />}
           {sp.chapter && <input type="hidden" name="chapter" value={sp.chapter} />}
           <span className="pb-2 font-semibold">Rapid-fire test on these filters:</span>
-          <label><span className="label">Cards</span><select name="limit" defaultValue="20" className="input">{[10, 20, 30, 50, 100, 300].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          <label><span className="label">Cards</span><input type="number" name="limit" min={1} max={1000} defaultValue={20} placeholder="All" className="input !w-24" /></label>
           <button className="btn btn-violet" disabled={!matching}><Zap className="h-4 w-4" /> Start rapid-fire</button>
         </form>
       </Card>

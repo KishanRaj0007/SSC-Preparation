@@ -51,7 +51,7 @@ export async function bankToCollection(fd: FormData) {
 /** Timed custom mock straight from the bank filter (answerable questions only, random sample). */
 export async function bankMock(fd: FormData) {
   const u = await requireUser();
-  const n = Math.min(200, Math.max(5, Number(fd.get("count") ?? 25) || 25));
+  const n = Math.min(200, Math.max(1, Number(fd.get("count") ?? 25) || 25));
   const marks = Number(fd.get("marks") ?? 2) || 2;
   const negative = Number(fd.get("negative") ?? 0.5);
   const all = await matching(u, fd, 4000, true);

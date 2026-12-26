@@ -4,6 +4,7 @@ import { RecallDeck } from "@/components/recall-deck";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { endOfToday } from "@/lib/questions";
+import { parseCount } from "@/lib/set-size";
 import { fileUrl } from "@/lib/constants";
 
 export const metadata = { title: "Flashcard review" };
@@ -21,7 +22,7 @@ export default async function CardReview({ searchParams }: { searchParams: Promi
     ...(sp.subject ? { subject: sp.subject as never } : {}),
     ...(sp.chapter ? { chapterId: sp.chapter } : {}),
   };
-  const take = Math.min(300, Number(sp.limit ?? 150) || 150);
+  const take = parseCount(sp.limit, 150);
   let cards = await db.flashcard.findMany({ where, orderBy: { dueAt: "asc" }, take: sp.shuffle === "1" ? 1000 : take });
   if (sp.shuffle === "1") cards = cards.sort(() => Math.random() - 0.5).slice(0, take);
   const items = cards.map((c) => ({

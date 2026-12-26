@@ -54,7 +54,7 @@ export default async function TheoryItemPage({ params, searchParams }: { params:
                 <ul className="space-y-2">{t.patterns.map(({ pattern: p }) => (
                   <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
                     <Link href={`/patterns/${p.slug}`} className="hover:text-violet">{p.name} <span className="text-xs text-muted">· {p.frequency} PYQs</span></Link>
-                    <Link prefetch={false} href={`/practice/start?mode=pattern&pattern=${p.id}&limit=15`} className="btn btn-ghost btn-sm" title="Practise"><Play className="h-3.5 w-3.5" /></Link>
+                    <Link prefetch={false} href={`/practice/start?mode=pattern&pattern=${p.id}`} className="btn btn-ghost btn-sm" title="Practise"><Play className="h-3.5 w-3.5" /></Link>
                   </li>
                 ))}</ul>
               )}

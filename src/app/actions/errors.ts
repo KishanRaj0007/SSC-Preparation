@@ -69,7 +69,7 @@ export async function errorsToRevision(fd: FormData) {
 /** Bulk: a timed mini-mock (+2/−0.5, 36 s per question) from the matching mistakes. */
 export async function errorsMiniMock(fd: FormData) {
   const u = await requireUser();
-  const n = Math.min(100, Math.max(5, Number(fd.get("count") ?? 25) || 25));
+  const n = Math.min(200, Math.max(1, Number(fd.get("count") ?? 25) || 25));
   const rows = await db.errorEntry.findMany({
     where: { ...errorWhere(u.id, spOf(fd), settingsOf(u).skipUnverified), question: { ...(errorWhere(u.id, spOf(fd), settingsOf(u).skipUnverified).question as object), correctKey: { not: null } } },
     orderBy: [{ severity: "asc" }, { wrongCount: "desc" }], take: n, select: { questionId: true, question: { select: { subject: { select: { code: true } } } } },

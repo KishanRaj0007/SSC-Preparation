@@ -136,7 +136,7 @@ export function ColorChip({ color }: { color?: string | null }) {
 
 export function LinkBtn({ href, children, variant = "ghost", size, className }: { href: string; children: ReactNode; variant?: "primary" | "ghost" | "violet"; size?: "sm"; className?: string }) {
   return (
-    <Link href={href} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)}>
+    <Link href={href} prefetch={href.startsWith("/practice/start") ? false : undefined} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)}>
       {children}
     </Link>
   );

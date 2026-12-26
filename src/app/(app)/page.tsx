@@ -181,8 +181,8 @@ export default async function Dashboard() {
         <Card title="Not started / gone cold">
           {untouched.fresh.length + untouched.stale.length === 0 ? <p className="text-sm text-muted">Every big chapter has been started.</p> : (
             <ul className="space-y-2 text-sm">
-              {untouched.fresh.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}&limit=20`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{c.total} PYQs, none tried</span></Link></li>)}
-              {untouched.stale.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}&limit=10`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{Math.floor((Date.now() - new Date(c.last!).getTime()) / 864e5)} days ago</span></Link></li>)}
+              {untouched.fresh.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{c.total} PYQs, none tried</span></Link></li>)}
+              {untouched.stale.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{Math.floor((Date.now() - new Date(c.last!).getTime()) / 864e5)} days ago</span></Link></li>)}
             </ul>
           )}
         </Card>

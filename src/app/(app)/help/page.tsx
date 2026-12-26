@@ -29,7 +29,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "Practice & Question Bank", href: "/practice", features: [
     ["One filter for both", "Subjects, chapters, patterns, years (range or several), tier, status, bookmark reason, mistake type, verification. A live count shows how many answerable questions match."],
-    ["Start practice", "Launches a set straight from the filter: order (sequential, newest, random, slowest, most-missed), batch size with a Next batch button that never repeats a question."],
+    ["Start practice", "Launches a set straight from the filter: order (sequential, newest, random, slowest, most-missed), any number of questions you type (empty = all) with a Next batch button that never repeats a question."],
     ["Show questions (the bank)", "Lists every matching question with code, chapter, source, tier, verification and your colour; click one to open, correct or verify it.", "/practice#questions"],
     ["More from this filter", "Timed custom mock, add all matches to a collection, or push them into today's revision."],
     ["Hard cap & silent timer", "Hard cap auto-submits at the target time; silent timer hides the clock (time is still recorded)."],

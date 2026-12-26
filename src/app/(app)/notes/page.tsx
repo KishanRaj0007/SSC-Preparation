@@ -4,6 +4,7 @@ import { addNoteTag, bulkNotes, deleteCollection, deleteNoteById, deleteTagEvery
 import { createCollection } from "@/app/actions/study";
 import { Md } from "@/components/markdown";
 import { NoteEditor } from "@/components/note-editor";
+import { SetSizeBar, StartButton } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
 import { requireUser, SUBJECTS } from "@/lib/auth";
@@ -124,17 +125,18 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       </>}
 
       {(tab === "bookmarks" || tab === "collections") && <TextFilter />}
+      {(tab === "bookmarks" || tab === "collections") && <SetSizeBar tab={tab} what="Practise" />}
       {tab === "bookmarks" && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <HowTo items={["Bookmark a question from the practice screen and pick a reason (e.g. Good Shortcut, Revise Before Exam).", "Each reason below opens a practice set of exactly those questions, or lists them in the question bank."]} />
           <Card title={`All bookmarks · ${bmStates.length}`}>
-            <div className="flex gap-2"><Link prefetch={false} href="/practice/start?mode=custom&status=bookmarked&limit=all" className="btn btn-primary btn-sm"><Play className="h-3.5 w-3.5" /> Practise all</Link><Link href="/practice?status=bookmarked#questions" className="btn btn-sm">List</Link></div>
+            <div className="flex gap-2"><StartButton go="mode=custom&status=bookmarked" className="btn btn-primary btn-sm"><Play className="h-3.5 w-3.5" /> Practise</StartButton><Link href="/practice?status=bookmarked#questions" className="btn btn-sm">List</Link></div>
             {untagged > 0 && <p className="mt-2 text-xs text-muted">{untagged} without a reason.</p>}
           </Card>
           {BOOKMARK_TAGS.map((t) => (
             <Card key={t} title={`${t} · ${tagCount(t)}`}>
               <div className="flex gap-2">
-                <Link prefetch={false} href={`/practice/start?mode=custom&btag=${encodeURIComponent(t)}&limit=all`} className={`btn btn-sm ${tagCount(t) ? "btn-primary" : "pointer-events-none opacity-50"}`}><Play className="h-3.5 w-3.5" /> Practise</Link>
+                <StartButton go={`mode=custom&btag=${encodeURIComponent(t)}`} disabled={!tagCount(t)} className={`btn btn-sm ${tagCount(t) ? "btn-primary" : ""}`}><Play className="h-3.5 w-3.5" /> Practise</StartButton>
                 <Link href={`/practice?btag=${encodeURIComponent(t)}#questions`} className="btn btn-sm">List</Link>
               </div>
             </Card>
@@ -148,7 +150,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             {collections.length === 0 ? <Empty title="No collections yet">Create one, or add questions from the question bank&apos;s “Launch from this filter” card or a question page.</Empty> : collections.map((c) => (
               <div key={c.id} className="card flex flex-wrap items-center gap-3 p-3 text-sm">
                 <div className="min-w-0 flex-1"><div className="font-medium">{c.name}</div><div className="text-xs text-muted">{c._count.items} questions · created {c.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</div></div>
-                <Link prefetch={false} href={`/practice/start?mode=custom&collection=${c.id}&limit=all`} className={`btn btn-primary btn-sm ${c._count.items ? "" : "pointer-events-none opacity-50"}`}><Play className="h-3.5 w-3.5" /> Practise</Link>
+                <StartButton go={`mode=custom&collection=${c.id}`} disabled={!c._count.items} className="btn btn-primary btn-sm"><Play className="h-3.5 w-3.5" /> Practise</StartButton>
                 <Link href={`/practice?collection=${c.id}#questions`} className="btn btn-sm">Open</Link>
                 <form action={renameCollection} className="flex gap-1"><input type="hidden" name="id" value={c.id} /><input name="name" placeholder="rename" className="input !w-28 !py-1 text-xs" /><button className="btn btn-sm">Rename</button></form>
                 <form action={deleteCollection}><input type="hidden" name="id" value={c.id} /><button className="btn btn-sm text-bad" title="Delete the collection (questions and your progress stay)"><Trash2 className="h-3.5 w-3.5" /></button></form>

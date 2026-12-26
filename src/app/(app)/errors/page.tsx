@@ -3,6 +3,7 @@ import { CalendarPlus, Download, Layers, Play, Printer, Timer, Trash2, Zap } fro
 import Link from "next/link";
 import { deleteError, errorsMiniMock, errorsToRevision, errorToFlashcard, updateError } from "@/app/actions/errors";
 import { MultiSelect } from "@/components/multi-select";
+import { SetSizeBar, StartButton } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
@@ -92,9 +93,10 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
         </div>
       </form>
 
+      <SetSizeBar tab="errors" what="Drill" />
       <div className="flex flex-wrap items-center gap-2">
-        <Link prefetch={false} href={`/practice/start?mode=errors&eq=${encodeURIComponent(q)}&limit=40&back=/errors`} className="btn btn-primary btn-sm"><Play size={15} /> Drill these</Link>
-        <form action={errorsMiniMock} className="flex items-center gap-1"><input type="hidden" name="query" value={q} /><input type="number" name="count" defaultValue={25} min={5} max={100} className="input !w-16 !py-1 text-sm" aria-label="Questions" /><button className="btn btn-ghost btn-sm"><Timer size={15} /> Mini-mock</button></form>
+        <StartButton go={`mode=errors&eq=${encodeURIComponent(q)}&back=/errors`} className="btn btn-primary btn-sm"><Play size={15} /> Drill these</StartButton>
+        <form action={errorsMiniMock} className="flex items-center gap-1"><input type="hidden" name="query" value={q} /><input type="number" name="count" defaultValue={25} min={1} max={200} className="input !w-16 !py-1 text-sm" aria-label="Questions" /><button className="btn btn-ghost btn-sm"><Timer size={15} /> Mini-mock</button></form>
         <form action={errorsToRevision}><input type="hidden" name="query" value={q} /><button className="btn btn-ghost btn-sm"><CalendarPlus size={15} /> Push to today&apos;s revision</button></form>
         <a href={`/api/errors/export?${q}`} className="btn btn-ghost btn-sm"><Download size={15} /> CSV</a>
         <Link href={`/errors/print?${q}`} className="btn btn-ghost btn-sm"><Printer size={15} /> Print / PDF</Link>
@@ -111,7 +113,7 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
                 <div className="flex items-start gap-2"><SubjectDot code={c.subject} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{c.name}</div><div className="text-[11px] text-muted">{c.kind === "pattern" ? "pattern" : "chapter (no pattern linked)"} · mostly {ERROR_LABEL[c.topcat] ?? c.topcat}</div></div><span className="text-2xl font-semibold">{Number(c.n)}</span></div>
                 <div className="mt-2 flex flex-wrap gap-1 text-xs"><span className="chip chip-red">{Number(c.red)} red</span><span className="chip">{Number(c.wrongs)} misses in total</span>{Number(c.untagged) > 0 && <span className="chip chip-yellow">{Number(c.untagged)} untagged</span>}</div>
                 {c.id && <div className="mt-3 flex gap-2">
-                  <Link prefetch={false} href={`/practice/start?mode=errors&eq=${encodeURIComponent(`${c.kind}=${c.id}`)}&back=/errors`} className="btn btn-primary btn-sm">Drill mistakes</Link>
+                  <StartButton go={`mode=errors&eq=${encodeURIComponent(`${c.kind}=${c.id}`)}&back=/errors`} className="btn btn-primary btn-sm">Drill mistakes</StartButton>
                   {c.kind === "pattern" && <Link href={`/patterns/${c.id}`} className="btn btn-ghost btn-sm">Study pattern</Link>}
                   <Link href={`/errors?${c.kind}=${c.id}`} className="btn btn-ghost btn-sm">See list</Link>
                 </div>}

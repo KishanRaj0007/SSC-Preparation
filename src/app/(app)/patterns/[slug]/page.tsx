@@ -2,6 +2,7 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Md } from "@/components/markdown";
+import { CountInput } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, PageHeader, SUBJECT_SHORT, pct } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -40,7 +41,7 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
             <select name="status" defaultValue={stat && stat.attempted >= stat.total ? "" : "unattempted"} className="input !w-auto !py-1.5 text-sm" aria-label="Which questions">
               <option value="unattempted">Not attempted yet</option><option value="">All (re-attempt included)</option><option value="incorrect">Last attempt wrong</option><option value="red">Red only</option><option value="errors">Open in Error Notebook</option>
             </select>
-            <select name="limit" defaultValue="20" className="input !w-auto !py-1.5 text-sm" aria-label="How many">{[5, 10, 15, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} questions</option>)}<option value="all">All of them</option></select>
+            <label className="flex items-center gap-2 text-sm">Questions <CountInput tab="pattern" def={20} /></label>
             <select name="sort" defaultValue="random" className="input !w-auto !py-1.5 text-sm" aria-label="Order"><option value="random">Random</option><option value="newest">Newest first</option><option value="sequential">Book order</option></select>
             <button className="btn btn-primary"><Play className="h-4 w-4" /> Practise</button>
           </form>} />

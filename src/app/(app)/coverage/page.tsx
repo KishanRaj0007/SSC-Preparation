@@ -2,6 +2,7 @@ import { Play } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { MultiSelect } from "@/components/multi-select";
+import { SetSizeBar, StartButton } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Bar, Card, Empty, HowTo, PageHeader, Stat, SUBJECT_SHORT, SubjectDot, cx, pct } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
@@ -71,11 +72,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const filtered = Boolean(show || progress || q || from || to || chapterIds.length || sort || current.basis);
   const practise = (r: CoverageRow, b: Basis) => {
     const [c, d] = onBasis(r, b);
-    const qs = new URLSearchParams({ mode: "pattern", pattern: r.id, limit: "all", sort: "newest", back: href({}), status: d < c ? "unattempted" : "" });
+    const qs = new URLSearchParams({ mode: "pattern", pattern: r.id, sort: "newest", back: href({}), status: d < c ? "unattempted" : "" });
     if (b !== "all") qs.set("tier", b);
     if (from) qs.set("yearFrom", String(from));
     if (to) qs.set("yearTo", String(to));
-    return `/practice/start?${qs}`;
+    return qs.toString();
   };
   const unit = `${BASIS_LABEL[basis] === "All exams" ? "" : `${BASIS_LABEL[basis]} `}PYQs`;
   const span = from || to ? ` · ${from ?? "start"}–${to ?? "now"}` : "";
@@ -140,6 +141,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
 
         <TextFilter n={scoped.reduce((a, r) => a + r.unverified[basis], 0)} where={`among these ${unit}`} />
 
+        <SetSizeBar tab="coverage" what="a Practise button" />
+
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Stat label="Sub-patterns" value={scoped.length} sub={scoped.length === all.length ? `${chapters.size} chapters` : `of ${all.length} in ${SUBJECT_SHORT[subject]}`} />
           <Stat label="Good" tone="green" value={count("green")} sub={`${level.green}+ ${unit}`} />
@@ -196,9 +199,9 @@ function CoverageTable({ rows, basis, withChapter, practise }: { rows: CoverageR
               </td>
               <td className="text-right">
                 <span className="inline-flex gap-1.5">
-                  {count > 0 && <Link prefetch={false} href={practise(r, basis)} className="btn btn-primary btn-sm" title={`Practise this sub-pattern: ${BASIS_LABEL[basis]}`}><Play size={13} /> {basis === "all" ? "Practise" : BASIS_LABEL[basis]}</Link>}
-                  {basis !== "all" && r.total > count && <Link prefetch={false} href={practise(r, "all")} className="btn btn-ghost btn-sm" title="Practise the PYQs of every exam">All</Link>}
-                  {basis === "all" && r.tier2 > 0 && r.tier2 < r.total && <Link prefetch={false} href={practise(r, "2")} className="btn btn-ghost btn-sm" title="Practise only the Tier-II PYQs">Tier-II</Link>}
+                  {count > 0 && <StartButton go={practise(r, basis)} className="btn btn-primary btn-sm" title={`Practise this sub-pattern: ${BASIS_LABEL[basis]}`}><Play size={13} /> {basis === "all" ? "Practise" : BASIS_LABEL[basis]}</StartButton>}
+                  {basis !== "all" && r.total > count && <StartButton go={practise(r, "all")} className="btn btn-ghost btn-sm" title="Practise the PYQs of every exam">All</StartButton>}
+                  {basis === "all" && r.tier2 > 0 && r.tier2 < r.total && <StartButton go={practise(r, "2")} className="btn btn-ghost btn-sm" title="Practise only the Tier-II PYQs">Tier-II</StartButton>}
                 </span>
               </td>
             </tr>

@@ -5,6 +5,7 @@ import { bankMock, bankToCollection, bankToRevision } from "@/app/actions/bank";
 import { clearPracticeSessions, deletePracticeSession } from "@/app/actions/practice";
 import { FilterFields, SORT_OPTIONS } from "@/components/filter-fields";
 import { MatchCount } from "@/components/multi-select";
+import { CountInput } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, ColorChip, Empty, HowTo, PageHeader, SubjectDot, VChip, fmt } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
@@ -29,7 +30,7 @@ const EMPTY: Record<string, string> = {
 };
 
 /** Parameters that control this page or a launch, not the question filter itself. */
-const NOT_FILTER = ["page", "error", "empty", "sort", "limit", "mode", "hardcap", "silent", "back"];
+const NOT_FILTER = ["page", "error", "empty", "sort", "limit", "tab", "mode", "hardcap", "silent", "back"];
 
 export default async function PracticePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
@@ -66,13 +67,12 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   const pageHref = (p: number) => `/practice?${new URLSearchParams([...qs.entries(), ["sort", sort], ["page", String(p)]])}#questions`;
   const pages = Math.ceil(total / PER);
   const quick = [
-    { href: "/practice/start?mode=revision", icon: RotateCcw, title: "Revision queue", sub: `${fmt(due)} due today`, tone: "text-crimson" },
-    { href: "/practice/start?mode=weak&limit=30", icon: Target, title: "Weak questions", sub: `${fmt(weak)} red / yellow`, tone: "text-warn" },
-    { href: "/practice/start?mode=speed", icon: Zap, title: "Speed drill", sub: `${fmt(slow)} slow or long-method`, tone: "text-violet" },
-    { href: "/practice/start?mode=mixed&status=unattempted&limit=25", icon: Dices, title: "Fresh mixed set", sub: "25 unattempted, random", tone: "text-ok" },
+    { q: { mode: "revision" }, tab: "revision", def: null, icon: RotateCcw, title: "Revision queue", sub: `${fmt(due)} due today`, tone: "text-crimson" },
+    { q: { mode: "weak" }, tab: "weak", def: 30, icon: Target, title: "Weak questions", sub: `${fmt(weak)} red / yellow`, tone: "text-warn" },
+    { q: { mode: "speed" }, tab: "speed", def: 20, icon: Zap, title: "Speed drill", sub: `${fmt(slow)} slow or long-method`, tone: "text-violet" },
+    { q: { mode: "mixed", status: "unattempted" }, tab: "mixed", def: 25, icon: Dices, title: "Fresh mixed set", sub: "unattempted, random", tone: "text-ok" },
   ];
   const empty = one("empty");
-  const limit = one("limit") ?? "25";
 
   return (
     <div className="space-y-6">
@@ -83,6 +83,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         "Below the list you can also start a timed mock, add all matches to a collection, or push them into today's revision: these use the filter you last applied with Show questions.",
         "Only answerable questions are served in practice (unresolved text or no answer key are left out) unless you pick that verification filter.",
         "Skip unverified text is one switch for every tab. On: questions whose text or options still need checking (yellow chip) are left out of practice, revision, mocks and counts. To see only those, choose Text unverified in the verification filter.",
+        "Questions: type any number, or leave the box empty for all that match. Each tab remembers the number you last used.",
         "Order: sequential follows book/paper order, newest puts recent exams first, slowest/most-missed use your own history. Large sets come in batches; \"Next batch\" continues where you stopped.",
         "Hard cap: the question locks at your target time (Tier-I or Tier-II pace, from Settings) and whatever you selected is submitted. Silent timer hides the clock.",
         "After a miss, \"Test me on 2 similar\" adds two unseen PYQs of the same pattern straight after it.",
@@ -94,10 +95,12 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {quick.map((q) => (
-          <Link key={q.title} href={q.href} prefetch={false} className="card card-hover flex items-center gap-3 p-4">
-            <q.icon className={`h-6 w-6 ${q.tone}`} />
-            <div><div className="font-medium">{q.title}</div><div className="text-xs text-muted">{q.sub}</div></div>
-          </Link>
+          <form key={q.title} action="/practice/start" className="card flex flex-col justify-between gap-3 p-4">
+            {Object.entries(q.q).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+            <div className="flex items-center gap-3"><q.icon className={`h-6 w-6 shrink-0 ${q.tone}`} />
+              <div><div className="font-medium">{q.title}</div><div className="text-xs text-muted">{q.sub}</div></div></div>
+            <div className="flex items-center gap-2"><CountInput tab={q.tab} def={q.def} className="input !w-0 min-w-0 flex-1 !py-1 text-sm" label={`How many: ${q.title}`} /><button className="btn btn-primary btn-sm">Start</button></div>
+          </form>
         ))}
       </div>
 
@@ -110,9 +113,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
             <select name="sort" defaultValue={sort} className="input !w-auto !py-2" aria-label="Order">
               {SORT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <select name="limit" defaultValue={limit} className="input !w-auto !py-2" aria-label="Batch size">
-              {[10, 20, 25, 30, 50, 100, 200].map((n) => <option key={n} value={n}>{n} per batch</option>)}
-            </select>
+            <label className="flex items-center gap-2 text-sm">Questions <CountInput tab="practice" def={25} value={one("limit") ?? (one("tab") ? "" : undefined)} className="input !w-24 !py-2" /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="hardcap" value="1" defaultChecked={one("hardcap") === "1"} /> Hard cap at target time</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="silent" value="1" defaultChecked={one("silent") === "1"} /> Silent timer</label>
             <label className="flex items-center gap-2 text-sm" title="Questions marked as repeats of another PYQ"><input type="checkbox" name="dupes" value="1" defaultChecked={one("dupes") === "1"} /> Include duplicates</label>
@@ -128,13 +129,16 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
       </Card>
 
       <Card title="Practise bookmarks by reason">
-        <div className="flex flex-wrap gap-2">
-          <Link prefetch={false} href="/practice/start?mode=custom&btag=any&limit=50" className="chip chip-violet">All bookmarks</Link>
+        <form action="/practice/start" className="flex flex-wrap items-center gap-2">
+          <button disabled hidden aria-hidden="true" />
+          <input type="hidden" name="mode" value="custom" />
+          <label className="mr-1 flex items-center gap-2 text-sm">Questions <CountInput tab="bookmarks" /></label>
+          <button name="btag" value="any" className="chip chip-violet">All bookmarks</button>
           {BOOKMARK_TAGS.map((t) => {
             const n = Number(bm.find((b) => b.tag === t)?.n ?? 0);
-            return <Link key={t} prefetch={false} href={`/practice/start?mode=custom&btag=${encodeURIComponent(t)}&limit=50`} className={`chip ${n ? "" : "opacity-50"}`}>{t} · {n}</Link>;
+            return <button key={t} name="btag" value={t} disabled={!n} className={`chip ${n ? "" : "opacity-50"}`}>{t} · {n}</button>;
           })}
-        </div>
+        </form>
       </Card>
 
       {recent.length > 0 && (
@@ -168,7 +172,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
                 <input type="hidden" name="query" value={qs.toString()} />
                 <div className="text-sm font-medium">Timed custom mock</div>
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                  <label>Questions<input type="number" name="count" defaultValue={25} min={5} max={200} className="input !py-1" /></label>
+                  <label>Questions<input type="number" name="count" defaultValue={25} min={1} max={200} className="input !py-1" /></label>
                   <label>Minutes<input type="number" name="minutes" defaultValue={20} min={1} max={300} className="input !py-1" /></label>
                   <label>+ per correct<input type="number" step="0.25" name="marks" defaultValue={2} className="input !py-1" /></label>
                   <label>− per wrong<input type="number" step="0.25" name="negative" defaultValue={0.5} className="input !py-1" /></label>

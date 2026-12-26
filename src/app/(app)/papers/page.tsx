@@ -1,6 +1,7 @@
 import { BookOpen, ScrollText, Timer } from "lucide-react";
 import Link from "next/link";
 import { startPaperMock } from "@/app/actions/mocks";
+import { SetSizeBar, StartButton } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, Empty, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot, fmt } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
@@ -72,6 +73,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Promi
         "Source: the public ssc-all-exam dataset. Its answer keys and solutions come from a test-series site and are labelled \"external\" until you verify them. GA for the 2025 Tier-I shifts comes from the official-paper PDFs of those shifts (answers only, no worked solutions).",
       ]} />
       <TextFilter n={rows.reduce((a, r) => a + Number(r.bad), 0)} where="in these papers" />
+      <SetSizeBar tab="papers" what="a subject or Untimed (Timed is always the full paper)" />
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/papers" className={chip(!sp.tier && !sp.year && !sp.status)}>All</Link>
         <Link href={q({ tier: "1" })} className={chip(sp.tier === "1")}>Tier-I</Link>
@@ -102,13 +104,13 @@ export default async function PapersPage({ searchParams }: { searchParams: Promi
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {p.subjects.map((s) => (
-                    <Link key={s.code} prefetch={false} className="btn btn-ghost btn-sm" title={`${Number(s.tried)} of ${Number(s.total)} attempted${lacking(s) > 0 ? ` · ${lacking(s)} need a passage that the source lacks` : ""}`}
-                      href={`/practice/start?mode=paper&paper=${encodeURIComponent(p.paper)}&subject=${s.code}&limit=200&dupes=1`}>
+                    <StartButton key={s.code} className="btn btn-ghost btn-sm" title={`${Number(s.tried)} of ${Number(s.total)} attempted${lacking(s) > 0 ? ` · ${lacking(s)} need a passage that the source lacks` : ""}`}
+                      go={`mode=paper&paper=${encodeURIComponent(p.paper)}&subject=${s.code}&dupes=1`}>
                       <SubjectDot code={s.code} /> {SUBJECT_SHORT[s.code]} {Number(s.usable)}
                       {Number(s.tried) > 0 && <span className="text-xs text-ok">· {Number(s.tried)} done</span>}
-                    </Link>
+                    </StartButton>
                   ))}
-                  <Link prefetch={false} className="btn btn-ghost btn-sm" href={`/practice/start?mode=paper&paper=${encodeURIComponent(p.paper)}&limit=200&dupes=1`}><BookOpen size={14} /> Untimed</Link>
+                  <StartButton className="btn btn-ghost btn-sm" go={`mode=paper&paper=${encodeURIComponent(p.paper)}&dupes=1`}><BookOpen size={14} /> Untimed</StartButton>
                   <form action={startPaperMock}><input type="hidden" name="paper" value={p.paper} /><button className="btn btn-primary btn-sm"><Timer size={14} /> Timed</button></form>
                 </div>
               </li>

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorWhere } from "@/lib/error-query";
+import { countFor, COUNT_TABS, MAX_SET, parseCount } from "@/lib/set-size";
 import { textOk } from "@/lib/text-status";
 import { buildWhere, endOfToday, filterQuery, parseFilter, startOfToday, usableWhere } from "@/lib/questions";
 
@@ -11,19 +12,25 @@ const SUBJ: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", EN
 /**
  * GET /practice/start?mode=…&filters… → creates a practice session and opens the player.
  * Modes: single · revision · speed · weak · errors · custom/mixed/chapter/pattern/paper (filtered sets).
+ * How many: `limit` (empty or "all" = every match, up to MAX_SET); without it, the number the user last used.
+ * `go` holds the rest of the query when a button shares the tab's number box (see SetSizeBar).
  * Unanswerable questions (unresolved text, no answer key) are never included unless a verification filter asks for them.
  */
 export async function GET(req: NextRequest) {
   const user = await apiUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
-  const sp = req.nextUrl.searchParams;
+  const given = req.nextUrl.searchParams;
+  const sp = new URLSearchParams(given.get("go") ?? given);
+  if (given.has("go")) for (const k of ["limit", "tab"]) if (given.has(k)) sp.set(k, given.get(k)!);
   const mode = sp.get("mode") ?? "mixed";
   const rawLimit = sp.get("limit");
-  const limit = rawLimit === "all" ? 1000 : Math.min(Number(rawLimit ?? (mode === "revision" ? 1000 : 25)) || 25, 1000);
+  const saved = settingsOf(user);
+  const usual = mode === "revision" ? MAX_SET : (mode === "speed" ? countFor(saved, "speed", 20) : countFor(saved, "practice", 25)) ?? MAX_SET;
+  const limit = parseCount(rawLimit, usual);
   const offset = Math.max(0, Number(sp.get("offset") ?? 0) || 0);
   // a "next batch" excludes everything already served in the chain, so it must not also skip by offset
   const skip = sp.get("after") ? 0 : offset;
-  const skipText = settingsOf(user).skipUnverified; // "Skip unverified text", for every mode but a single chosen question
+  const skipText = saved.skipUnverified; // "Skip unverified text", for every mode but a single chosen question
   const f = { ...parseFilter(sp), skipUnverified: skipText };
   let ids: string[] = [];
   let title = "Practice";
@@ -67,7 +74,7 @@ export async function GET(req: NextRequest) {
   } else if (mode === "speed") {
     const slow = await db.questionState.findMany({
       where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: { AND: textOk(skipText), ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) } },
-      orderBy: { avgTimeMs: "desc" }, take: Math.min(limit, rawLimit ? limit : 20), select: { questionId: true },
+      orderBy: { avgTimeMs: "desc" }, take: limit, select: { questionId: true },
     });
     ids = slow.map((s) => s.questionId);
     title = "Speed drill (correct but slow / long method)";
@@ -126,7 +133,14 @@ export async function GET(req: NextRequest) {
     u.searchParams.set("empty", mode);
     return NextResponse.redirect(u);
   }
-  const query = filterQuery(sp, ["offset", "after"]).toString();
+  // remember the typed number for this tab
+  const tab = sp.get("tab");
+  if (tab && COUNT_TABS.includes(tab) && rawLimit !== null) {
+    const n = rawLimit === "" || rawLimit === "all" ? null : limit;
+    if (saved.counts?.[tab] !== n) await db.user.update({ where: { id: user.id }, data: { settings: { ...((user.settings ?? {}) as object), counts: { ...saved.counts, [tab]: n } } } });
+  }
+  sp.set("limit", String(limit)); // so that "Next batch" keeps this size
+  const query = filterQuery(sp, ["offset", "after", "tab"]).toString();
   const s = await db.practiceSession.create({
     data: {
       userId: user.id, mode, title, questionIds: ids, timed: sp.get("timed") === "1",

@@ -2,6 +2,7 @@ import { CalendarClock, FastForward, Layers, RotateCcw, Sparkles, Waves, Zap } f
 import Link from "next/link";
 import { pullAhead, smoothOverdue } from "@/app/actions/revision";
 import { MultiSelect } from "@/components/multi-select";
+import { CountInput } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, HowTo, PageHeader, SUBJECT_SHORT, SubjectDot, fmt } from "@/components/ui";
 import { requireUser, settingsOf, SUBJECTS } from "@/lib/auth";
@@ -78,9 +79,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
                 <option value="all">All colours</option><option value="red">Red only ({red})</option><option value="ry">Red + yellow ({ry})</option>
               </select></label>
               <div><span className="label">Subjects</span><MultiSelect name="subject" placeholder="All subjects" options={SUBJECTS.map((c) => ({ value: c, label: SUBJECT_SHORT[c] }))} /></div>
-              <label><span className="label">How many</span><select name="limit" defaultValue="all" className="input">
-                <option value="all">Exactly the number due</option>{[10, 20, 30, 50, 75, 100, 150].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select></label>
+              <label><span className="label">How many</span><CountInput tab="revision" className="input" /><span className="mt-1 block text-xs text-muted">Any number. Empty = exactly the number due.</span></label>
             </div>
             <button className="btn btn-primary"><RotateCcw size={15} /> Start</button>
           </form>
@@ -94,7 +93,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
             </form>
             <form action={pullAhead} className="flex flex-wrap items-center gap-2">
               <FastForward size={16} className="text-violet" /><span className="flex-1">Pull ahead from next 14 days ({ahead})</span>
-              <input type="number" name="count" defaultValue={20} min={1} max={300} className="input !w-20 !py-1" />
+              <input type="number" name="count" defaultValue={20} min={1} max={1000} className="input !w-20 !py-1" />
               <button disabled={!ahead} className="btn btn-ghost btn-sm">Pull</button>
             </form>
             <Link href="/practice/start?mode=speed" prefetch={false} className="flex items-center gap-2 hover:text-violet"><Zap className="h-4 w-4" /> Speed drill: correct but slow / long method <b className="ml-auto">{speed}</b></Link>

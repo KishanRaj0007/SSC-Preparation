@@ -70,7 +70,7 @@ export async function dailyMission(user: { id: string; settings: unknown }): Pro
   }
   if (slow >= 10 && dayType !== "rest") {
     const t = Math.min(slow, 20);
-    items.push({ key: "speed", priority: 3, kind: "speed", count: slow, title: `Speed drill: ${t} right-but-slow questions`, detail: "You know these. Now beat the target time.", href: "/practice/start?mode=speed", done: Math.min(t, today.speed), target: t });
+    items.push({ key: "speed", priority: 3, kind: "speed", count: slow, title: `Speed drill: ${t} right-but-slow questions`, detail: "You know these. Now beat the target time.", href: `/practice/start?mode=speed&limit=${t}`, done: Math.min(t, today.speed), target: t });
   }
   const weak = dayType === "rest" ? [] : patterns.filter((p) => p.attempts >= 5 && (p.accuracy ?? 1) < 0.6).sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0)).slice(0, 3);
   for (const p of weak) {
@@ -165,7 +165,7 @@ export async function recommendations(userId: string): Promise<Recommendation[]>
   }
   const untouched = chapters.filter((c) => c.attempted === 0 && c.total >= 50).sort((a, b) => b.total - a.total).slice(0, 2);
   for (const c of untouched) {
-    recs.push({ tone: "info", text: `${c.name} has ${c.total} PYQs and none attempted yet.`, href: `/practice/start?mode=chapter&chapter=${c.id}&limit=20` });
+    recs.push({ tone: "info", text: `${c.name} has ${c.total} PYQs and none attempted yet.`, href: `/practice/start?mode=chapter&chapter=${c.id}` });
   }
   if (!recs.length) recs.push({ tone: "green", text: "No red flags in your data yet. Keep the daily mission going — recommendations sharpen as attempts accumulate." });
   return recs.slice(0, 8);

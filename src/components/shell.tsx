@@ -103,7 +103,7 @@ export function Shell({
             </form>
             <div className="ml-auto flex items-center gap-2">
               <span className="chip chip-violet hidden sm:inline-flex" title="Days in a row with ≥5 minutes of study"><Flame size={12} /> {streak}-day streak</span>
-              <Link href="/practice/start?mode=revision" className="btn btn-primary btn-sm hidden sm:inline-flex"><Sparkles size={14} /> Revise {counts.due > 0 ? counts.due : ""}</Link>
+              <Link href="/practice/start?mode=revision" prefetch={false} className="btn btn-primary btn-sm hidden sm:inline-flex"><Sparkles size={14} /> Revise {counts.due > 0 ? counts.due : ""}</Link>
             </div>
           </div>
         </header>
