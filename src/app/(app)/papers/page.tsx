@@ -98,7 +98,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Promi
                 <div className="min-w-56 flex-1">
                   <div className="flex items-center gap-2 font-medium">{p.d ? p.d.toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }) : "—"}{p.shift ? ` · ${p.shift}` : ""}
                     <span className={`chip ${st === "done" ? "chip-green" : st === "progress" ? "chip-yellow" : ""}`}>{st === "done" ? "Completed" : st === "progress" ? "In progress" : "Not started"}</span>
-                    {bad > 0 && <span className="chip chip-yellow" title={p.subjects.filter((x) => Number(x.bad)).map((x) => `${SUBJECT_SHORT[x.code]} ${Number(x.bad)}`).join(", ")}>{bad} text unverified{skip ? " · skipped" : ""}</span>}</div>
+                    {bad > 0 && <span className="chip chip-yellow" title={p.subjects.filter((x) => Number(x.bad)).map((x) => `${SUBJECT_SHORT[x.code]} ${Number(x.bad)}`).join(", ")}>{bad} text unverified{skip ? " · hidden" : ""}</span>}</div>
                   <div className="text-xs text-muted">{p.name}{st !== "new" && <> · practice score <b className="text-text">{Math.round(score * 10) / 10}</b>/{p.subjects.reduce((a, x) => a + Number(x.usable), 0) * mk} ({p.subjects.map((x) => `${SUBJECT_SHORT[x.code]} ${Math.round((Number(x.right) * mk - (Number(x.tried) - Number(x.right)) * ng) * 10) / 10}`).join(", ")})</>}
                     {sim && <> · timed <Link href={`/mocks/${sim.id}/result`} className="text-violet">{sim.score}/{sim.maxScore}</Link></>}</div>
                 </div>

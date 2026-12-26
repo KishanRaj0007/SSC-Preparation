@@ -5,7 +5,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setSkipUnverified } from "@/app/actions/prefs";
 import { Md } from "./markdown";
+import { SwitchFace } from "./switch";
 import { cx, SubjectDot } from "./ui";
 
 type Opt = { key: string; text: string };
@@ -41,14 +43,22 @@ async function post(url: string, body: unknown) {
   return r.json();
 }
 
-export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec, targetSecT2, hardCap, silent: silent0, nextBatch }: {
+export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec, targetSecT2, hardCap, silent: silent0, nextBatch, unverified, hideUnverified }: {
   sessionId: string; title: string; ids: string[]; startAt: number; targetSec: Record<string, number>; targetSecT2: Record<string, number>; timed: boolean;
   hardCap?: boolean; silent?: boolean; nextBatch?: string | null;
+  unverified: string[]; hideUnverified: boolean; // questions of this set with unverified text, and the user's switch
 }) {
   const [ids, setIds] = useState(ids0);
   const [silent, setSilent] = useState(!!silent0);
   const [injected, setInjected] = useState<Record<string, string>>({});
-  const [idx, setIdx] = useState(Math.min(startAt, ids0.length - 1));
+  const [bad, setBad] = useState(() => new Set(unverified));
+  const [hide, setHide] = useState(hideUnverified);
+  const [idx, setIdx] = useState(() => {
+    const at = Math.min(startAt, ids0.length - 1);
+    if (!hideUnverified) return at;
+    const next = ids0.findIndex((q, i) => i >= at && !unverified.includes(q));
+    return next < 0 ? at : next;
+  });
   const [cache, setCache] = useState<Record<string, Loaded>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [marked, setMarked] = useState<Record<string, boolean>>({});
@@ -70,6 +80,15 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   const id = ids[idx];
   const cur = cache[id];
   const res = results[id];
+  // Hidden = unverified and not answered yet. The set itself keeps them, so turning the switch off brings them back.
+  const hidden = useCallback((q: string, on = hide) => on && bad.has(q) && !results[q], [hide, bad, results]);
+  /** The nearest question that may be shown, from n onwards in direction d; -1 or ids.length when there is none. */
+  const step = useCallback((n: number, d: number, on = hide) => {
+    while (n >= 0 && n < ids.length && hidden(ids[n], on)) n += d;
+    return n;
+  }, [ids, hidden, hide]);
+  const visible = useMemo(() => ids.map((q, i) => ({ q, i })).filter((x) => x.i === idx || !hidden(x.q)), [ids, idx, hidden]);
+  const at = visible.findIndex((x) => x.i === idx);
 
   const load = useCallback(async (qid: string, withSolution = false) => {
     const r = await fetch(`/api/questions/${qid}${withSolution ? "?solution=1" : ""}`);
@@ -85,7 +104,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!cache[id]) load(id).catch((e) => setErr(String(e)));
-    const nxt = ids[idx + 1];
+    const nxt = ids[step(idx + 1, 1)];
     if (nxt && !cache[nxt]) load(nxt).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -120,7 +139,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
     const timeMs = spent();
     try {
       const out = await post("/api/attempts", {
-        questionId: id, sessionId, selectedKey: key, timeMs, confidence: conf, guessed, hintUsed, position: idx + 1,
+        questionId: id, sessionId, selectedKey: key, timeMs, confidence: conf, guessed, hintUsed, position: step(idx + 1, 1),
       });
       setResults((r) => ({ ...r, [id]: { correct: out.correct, selected: key, timeMs, outcome: out.outcome, error: out.error, capped } }));
       setCache((c) => ({ ...c, [id]: { ...c[id], solution: out.solution } }));
@@ -130,13 +149,26 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
       setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [res, busy, cur, id, sessionId, conf, guessed, hintUsed, idx]);
+  }, [res, busy, cur, id, sessionId, conf, guessed, hintUsed, idx, step]);
 
   const go = useCallback((d: number) => {
-    const n = idx + d;
+    const n = step(idx + d, d);
     if (n >= ids.length) { setFinished(true); return; }
     if (n >= 0) goTo(n);
-  }, [idx, ids.length, goTo]);
+  }, [idx, ids.length, goTo, step]);
+
+  const toggleHide = async () => {
+    const on = !hide;
+    setHide(on);
+    // on an unanswered unverified question: move straight to the next one (or the last one before it)
+    if (hidden(id, on)) {
+      const n = step(idx + 1, 1, on), back = step(idx - 1, -1, on);
+      if (n < ids.length) goTo(n); else if (back >= 0) goTo(back); else setFinished(true);
+    }
+    const fd = new FormData();
+    fd.set("on", on ? "1" : "0");
+    try { await setSkipUnverified(fd); } catch { setErr("The switch works for this set, but could not be saved for later."); }
+  };
 
   // keyboard shortcuts
   useEffect(() => {
@@ -179,12 +211,13 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
     try {
       const out = await post(`/api/practice/${sessionId}/similar`, { questionId: id });
       if (!out.ids.length) { setErr("No unseen questions of this pattern or chapter are left."); return; }
+      setBad((b) => new Set([...b, ...out.unverified]));
       setIds((x) => [...x.slice(0, idx + 1), ...out.ids, ...x.slice(idx + 1)]);
       setInjected((m) => ({ ...m, [id]: `${out.ids.length} similar (${out.basis}) added next` }));
     } catch (e) { setErr(String(e)); }
   };
 
-  if (finished) return <Summary title={title} ids={ids} results={results} onBack={() => setFinished(false)} nextBatch={nextBatch} />;
+  if (finished) return <Summary title={title} ids={visible.map((x) => x.q)} results={results} onBack={() => setFinished(false)} nextBatch={nextBatch} />;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
@@ -192,10 +225,11 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
         {/* top bar */}
         <div className="card-flat flex flex-wrap items-center gap-3 px-3 py-2">
           <Link href="/practice" className="btn btn-ghost btn-sm"><ArrowLeft size={14} /></Link>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-48 flex-1 basis-0">
             <div className="truncate text-sm font-semibold">{title}</div>
-            <div className="text-[11px] text-faint">Q {idx + 1} of {ids.length} · {done} answered · {correct} correct</div>
+            <div className="text-[11px] text-faint">Q {at + 1} of {visible.length} · {done} answered · {correct} correct{hide && visible.length < ids.length ? ` · ${ids.length - visible.length} unverified hidden` : ""}</div>
           </div>
+          <button role="switch" aria-checked={hide} className={cx("btn btn-sm", hide && "!border-ok/60")} onClick={toggleHide} title="Unverified = the wording or options may be wrong. The switch applies to every tab."><SwitchFace on={hide}>Hide unverified{!hide && bad.size > 0 ? ` (${bad.size})` : ""}</SwitchFace></button>
           {hardCap && <span className="chip chip-red" title="The question locks at the target time"><Timer size={11} /> hard cap</span>}
           <button className="btn btn-ghost btn-sm" onClick={() => setSilent((x) => !x)} title={silent ? "Show the timer" : "Silent timer: hide the running clock"}>{silent ? <EyeOff size={14} /> : <Eye size={14} />}</button>
           <div className={cx("rounded-lg px-2.5 py-1 font-mono text-sm tabular-nums", !res && elapsed > target ? "bg-bad/15 text-bad" : "bg-panel-2 text-text")} title={`Target ${target / 1000}s${cur?.question.examTier === 2 ? " (Tier-II pace)" : " (Tier-I pace)"}`}>
@@ -204,7 +238,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
           {!res && <button className="btn btn-ghost btn-sm" onClick={togglePause} title="Pause (space)">{paused ? <Play size={14} /> : <Pause size={14} />}</button>}
           <button className="btn btn-ghost btn-sm xl:hidden" onClick={() => setPalette((p) => !p)}>Palette <ChevronDown size={14} /></button>
         </div>
-        <div className="h-1 overflow-hidden rounded-full bg-panel-2"><div className="h-full brand-bar transition-all" style={{ width: `${((idx + 1) / ids.length) * 100}%` }} /></div>
+        <div className="h-1 overflow-hidden rounded-full bg-panel-2"><div className="h-full brand-bar transition-all" style={{ width: `${((at + 1) / visible.length) * 100}%` }} /></div>
 
         {!cur ? (
           <div className="card grid h-64 place-items-center text-sm text-muted">{err ?? "Loading question…"}</div>
@@ -279,21 +313,21 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
         )}
 
         <div className="flex items-center justify-between">
-          <button className="btn btn-ghost btn-sm" onClick={() => go(-1)} disabled={idx === 0}><ArrowLeft size={14} /> Prev</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => go(-1)} disabled={at === 0}><ArrowLeft size={14} /> Prev</button>
           <div className="hidden text-[11px] text-faint md:block">A–D / 1–4 select · ↵ submit · S can&apos;t solve · G guessed · L/Y confidence · H hint · M mark · N/→ next · space pause</div>
-          <button className="btn btn-ghost btn-sm" onClick={() => go(1)}>{idx === ids.length - 1 ? "Finish" : "Next"} <ArrowRight size={14} /></button>
+          <button className="btn btn-ghost btn-sm" onClick={() => go(1)}>{at === visible.length - 1 ? "Finish" : "Next"} <ArrowRight size={14} /></button>
         </div>
       </div>
 
       {/* palette */}
       <aside className={cx("card h-fit p-3 xl:sticky xl:top-20", !palette && "hidden xl:block")}>
-        <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted"><span>Question palette</span><span>{done}/{ids.length}</span></div>
+        <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted"><span>Question palette</span><span>{done}/{visible.length}</span></div>
         <div className="scroll-thin grid max-h-[60vh] grid-cols-8 gap-1 overflow-y-auto xl:grid-cols-6">
-          {ids.map((qid, i) => {
+          {visible.map(({ q: qid, i }, n) => {
             const r = results[qid];
             const c = r ? (r.correct ? "bg-ok/80 text-white" : r.selected == null ? "bg-faint/40" : r.correct === null ? "bg-info/70 text-white" : "bg-bad/80 text-white") : marked[qid] ? "bg-warn/70 text-black" : "bg-panel-2 text-muted";
             return (
-              <button key={qid} onClick={() => goTo(i)} className={cx("h-8 rounded-md text-[11px] font-bold tabular-nums", c, i === idx && "ring-2 ring-violet")}>{i + 1}</button>
+              <button key={qid} onClick={() => goTo(i)} className={cx("h-8 rounded-md text-[11px] font-bold tabular-nums", c, i === idx && "ring-2 ring-violet")}>{n + 1}</button>
             );
           })}
         </div>

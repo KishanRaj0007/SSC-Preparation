@@ -98,6 +98,6 @@ export function MatchCount({ base = "/api/questions/count", extra = "" }: { base
     <span ref={ref} className={`chip ${n === 0 ? "chip-red" : n != null && n < 10 ? "chip-yellow" : "chip-green"}`} title="Questions matching these filters (answerable ones only)">
       {n == null ? "counting…" : `${n.toLocaleString("en-IN")} match${busy ? "…" : ""}`}
     </span>
-    {!!text?.unverified && <span className="chip chip-yellow" title="Questions whose text or options still need checking">{text.unverified.toLocaleString("en-IN")} unverified {text.skipped ? "skipped" : "included"}</span>}
+    {!!text?.unverified && <span className="chip chip-yellow" title="Questions whose text or options still need checking">{text.unverified.toLocaleString("en-IN")} unverified {text.skipped ? "hidden" : "included"}</span>}
   </>);
 }

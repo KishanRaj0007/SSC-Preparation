@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const f = parseFilter(sp);
   const every = { AND: [await buildWhere(user.id, f), usableWhere(sp.get("all") === "1" || f.verification === "unresolved" || f.verification === "answer_missing")] };
-  // the unverified ones are always reported; they leave the count only when "Skip unverified text" is on
+  // the unverified ones are always reported; they leave the count only when "Hide unverified questions" is on
   const [total, unverified] = await Promise.all([db.question.count({ where: every }), db.question.count({ where: { AND: [every, TEXT_UNVERIFIED] } })]);
   const skipped = settingsOf(user).skipUnverified && f.verification !== "needs_review" && f.verification !== "text_unverified";
   return NextResponse.json({ count: skipped ? total - unverified : total, unverified, skipped });

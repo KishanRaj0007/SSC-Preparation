@@ -46,7 +46,7 @@ export async function saveSettings(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** "Skip unverified text": one switch for every tab that serves questions. */
+/** "Hide unverified questions": one switch for every tab that serves questions. */
 export async function setSkipUnverified(fd: FormData) {
   const user = await requireUser();
   const { db } = await import("@/lib/db");

@@ -82,7 +82,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
         "Start practice launches a set straight from the filter. Show questions lists every matching question below (also unverified ones), with its code, source and verification status. Click one to open it.",
         "Below the list you can also start a timed mock, add all matches to a collection, or push them into today's revision: these use the filter you last applied with Show questions.",
         "Only answerable questions are served in practice (unresolved text or no answer key are left out) unless you pick that verification filter.",
-        "Skip unverified text is one switch for every tab. On: questions whose text or options still need checking (yellow chip) are left out of practice, revision, mocks and counts. To see only those, choose Text unverified in the verification filter.",
+        "Hide unverified questions is one switch for every tab and for the practice screen. On: questions whose text or options still need checking (yellow chip) are left out of practice, revision, mocks and counts. To see only those, choose Text unverified in the verification filter.",
         "Questions: type any number, or leave the box empty for all that match. Each tab remembers the number you last used.",
         "Order: sequential follows book/paper order, newest puts recent exams first, slowest/most-missed use your own history. Large sets come in batches; \"Next batch\" continues where you stopped.",
         "Hard cap: the question locks at your target time (Tier-I or Tier-II pace, from Settings) and whatever you selected is submitted. Silent timer hides the clock.",

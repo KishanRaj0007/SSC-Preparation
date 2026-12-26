@@ -3,7 +3,7 @@ import { z } from "zod";
 import { apiUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usableWhere } from "@/lib/questions";
-import { textOk } from "@/lib/text-status";
+import { TEXT_UNVERIFIED, textOk } from "@/lib/text-status";
 
 const body = z.object({ questionId: z.string(), count: z.number().int().min(1).max(5).default(2) });
 
@@ -34,5 +34,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const pos = s.questionIds.indexOf(p.data.questionId);
   const next = [...s.questionIds.slice(0, pos + 1), ...ids, ...s.questionIds.slice(pos + 1)];
   await db.practiceSession.update({ where: { id }, data: { questionIds: next } });
-  return NextResponse.json({ ids, basis });
+  const unverified = (await db.question.findMany({ where: { AND: [{ id: { in: ids } }, TEXT_UNVERIFIED] }, select: { id: true } })).map((x) => x.id);
+  return NextResponse.json({ ids, basis, unverified });
 }

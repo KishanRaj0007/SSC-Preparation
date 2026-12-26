@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const offset = Math.max(0, Number(sp.get("offset") ?? 0) || 0);
   // a "next batch" excludes everything already served in the chain, so it must not also skip by offset
   const skip = sp.get("after") ? 0 : offset;
-  const skipText = saved.skipUnverified; // "Skip unverified text", for every mode but a single chosen question
+  const skipText = saved.skipUnverified; // "Hide unverified questions", for every mode but a single chosen question
   const f = { ...parseFilter(sp), skipUnverified: skipText };
   let ids: string[] = [];
   let title = "Practice";

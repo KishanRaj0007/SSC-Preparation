@@ -9,7 +9,7 @@ import { db } from "./db";
  */
 export const isTextUnverified = (q: { textStatus: string; optionsStatus: string }) => q.textStatus === "NEEDS_REVIEW" || q.optionsStatus === "NEEDS_REVIEW";
 export const TEXT_UNVERIFIED: Prisma.QuestionWhereInput = { OR: [{ textStatus: "NEEDS_REVIEW" }, { optionsStatus: "NEEDS_REVIEW" }] };
-/** The user's "Skip unverified text" switch as a filter. Put it in an AND, so that it never overwrites another textStatus rule. */
+/** The user's "Hide unverified questions" switch as a filter. Put it in an AND, so that it never overwrites another textStatus rule. */
 export const textOk = (skip: boolean): Prisma.QuestionWhereInput => (skip ? { textStatus: { not: "NEEDS_REVIEW" }, optionsStatus: { not: "NEEDS_REVIEW" } } : {});
 
 /** The same rules in raw SQL, for a "Question" aliased q. */
