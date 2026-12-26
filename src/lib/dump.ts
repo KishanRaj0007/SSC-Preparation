@@ -1,15 +1,14 @@
 import "server-only";
 import { execFile } from "child_process";
 import { existsSync, readdirSync } from "fs";
-import { mkdir, readdir, rm, stat } from "fs/promises";
+import { readdir, stat } from "fs/promises";
 import path from "path";
 import { promisify } from "util";
 
 const run = promisify(execFile);
 
-/** Same folder and naming as `scripts\db.ps1 backup`, so the daily task's "keep newest 14" also covers these. */
+/** Where `scripts\db.ps1 backup -Local` puts dumps. Drive and website backups never write here. */
 export const BACKUP_DIR = path.join(process.cwd(), "backups");
-export const KEEP_DUMPS = 14;
 export const TASK_NAME = "SSC Prep daily backup";
 
 /** pg_dump binary: PG_DUMP env, else the newest C:\Program Files\PostgreSQL\<v>\bin, else whatever is on PATH. */
@@ -39,26 +38,18 @@ export const dumpName = (d = new Date()) => {
   return `ssc-${ist.slice(0, 10).replace(/-/g, "")}-${ist.slice(11, 16).replace(":", "")}.dump`;
 };
 
-/** Writes a full custom-format dump (same as the daily task) into backups\ and returns its path and size. */
-export async function makeDump(): Promise<{ file: string; name: string; bytes: number }> {
-  await mkdir(BACKUP_DIR, { recursive: true });
+/** Makes a full custom-format dump in memory (nothing is written to this PC's disk). */
+export async function makeDump(): Promise<{ name: string; body: Buffer }> {
   const name = dumpName();
-  const file = path.join(BACKUP_DIR, name);
+  let body: Buffer;
   try {
-    await run(pgDumpPath(), ["-Fc", "-f", file, "--dbname", dumpUrl()], { timeout: 10 * 60_000, windowsHide: true });
+    ({ stdout: body } = await run(pgDumpPath(), ["-Fc", "--dbname", dumpUrl()], { timeout: 10 * 60_000, windowsHide: true, encoding: "buffer", maxBuffer: 1024 ** 3 }));
   } catch (e) {
-    await rm(file, { force: true });
-    const err = e as { code?: string; stderr?: string; message: string };
-    throw new Error(err.code === "ENOENT" ? "pg_dump was not found. Install PostgreSQL or set PG_DUMP in .env." : (err.stderr || err.message).trim().slice(0, 300));
+    const err = e as { code?: string; stderr?: Buffer; message: string };
+    throw new Error(err.code === "ENOENT" ? "pg_dump was not found. Install PostgreSQL or set PG_DUMP in .env." : (err.stderr?.toString() || err.message).trim().slice(0, 300));
   }
-  await prune();
-  return { file, name, bytes: (await stat(file)).size };
-}
-
-/** Keep only the newest KEEP_DUMPS files in backups\. */
-async function prune() {
-  const files = (await readdir(BACKUP_DIR)).filter((f) => /^ssc-\d{8}-\d{4}\.dump$/.test(f)).sort().reverse();
-  for (const f of files.slice(KEEP_DUMPS)) await rm(path.join(BACKUP_DIR, f), { force: true });
+  if (body.subarray(0, 5).toString() !== "PGDMP") throw new Error("pg_dump did not return a valid dump.");
+  return { name, body };
 }
 
 /** Dumps already on this PC, newest first. */

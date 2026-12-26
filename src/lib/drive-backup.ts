@@ -2,35 +2,37 @@ import "server-only";
 import { settingsOf } from "./auth";
 import { backupJson, backupName, buildBackup, markBackedUp } from "./backup";
 import { db } from "./db";
-import { driveUpload } from "./drive";
+import { DRIVE_KIND, driveUpload } from "./drive";
+import { makeDump } from "./dump";
 
 /** Builds the personal JSON backup and uploads it to Google Drive. Records the outcome for the status line. */
 export async function runDriveBackup(user: { id: string; email: string; name: string | null; role: string; settings: unknown }) {
   const name = backupName();
   try {
     const body = Buffer.from(backupJson(await buildBackup(user)));
-    await driveUpload(user.id, name, "application/json", body, "ssc-backup-");
+    await driveUpload(user.id, name, "application/json", body, DRIVE_KIND.json);
     await markBackedUp(user, "drive", body.length, name);
     return { ok: true, message: `Uploaded ${name} (${(body.length / 1024 / 1024).toFixed(1)} MB)` };
   } catch (e) {
-    const msg = (e as Error).message;
-    const hint = /invalid_grant/.test(msg) ? "Google access expired or was revoked: reconnect Google Drive in Settings." : msg;
+    const hint = (e as Error).message;
     await markBackedUp(user, "drive", 0, name, false, hint.slice(0, 300));
     return { ok: false, message: hint };
   }
 }
 
-/** Optional: upload a pg_dump file (full database incl. the question bank) for the owner. */
-export async function runDriveDump(userId: string, fileName: string, body: Buffer) {
+/** Makes a full database dump (incl. the question bank) and uploads it, without saving it on this PC. */
+export async function runDriveDump(userId: string) {
+  let fileName: string | undefined;
   try {
-    await driveUpload(userId, fileName, "application/octet-stream", body, "ssc-");
-    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: true, bytes: body.length, fileName } });
-    return true;
+    const d = await makeDump();
+    fileName = d.name;
+    await driveUpload(userId, d.name, "application/octet-stream", d.body, DRIVE_KIND.dump);
+    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: true, bytes: d.body.length, fileName } });
+    return { ok: true, message: `${d.name} (${(d.body.length / 1024 / 1024).toFixed(1)} MB) uploaded` };
   } catch (e) {
-    const m = (e as Error).message;
-    const msg = /invalid_grant/.test(m) ? "Google access expired or was revoked: reconnect Google Drive in Settings." : m;
-    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: false, fileName, message: msg.slice(0, 300) } });
-    return false;
+    const message = (e as Error).message.slice(0, 300);
+    await db.backupRun.create({ data: { userId, target: "drive", kind: "dump", ok: false, fileName, message } });
+    return { ok: false, message: `failed: ${message}` };
   }
 }
 
@@ -40,19 +42,9 @@ export async function runDriveNow(user: { id: string; email: string; name: strin
   const parts: string[] = [];
   let ok = true;
   if (user.role === "OWNER" && s.backup.driveDump) {
-    try {
-      const { makeDump } = await import("./dump");
-      const d = await makeDump();
-      const { readFile } = await import("fs/promises");
-      const up = await runDriveDump(user.id, d.name, await readFile(d.file));
-      parts.push(up ? `Database dump ${d.name} (${(d.bytes / 1024 / 1024).toFixed(1)} MB) uploaded` : "Database dump upload failed: see Recent backup runs");
-      ok &&= up;
-    } catch (e) {
-      const msg = (e as Error).message;
-      await db.backupRun.create({ data: { userId: user.id, target: "drive", kind: "dump", ok: false, message: msg.slice(0, 300) } });
-      parts.push(`Database dump failed: ${msg}`);
-      ok = false;
-    }
+    const r = await runDriveDump(user.id);
+    parts.push(`Database dump ${r.message}`);
+    ok &&= r.ok;
   }
   if (s.backup.driveJson || user.role !== "OWNER") {
     const r = await runDriveBackup(user);

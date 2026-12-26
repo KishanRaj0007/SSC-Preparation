@@ -26,9 +26,9 @@ Other commands:
 | Start only the database | `npm run db:start` |
 | Stop the database | `npm run db:stop` |
 | Database running? | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 status` |
-| Back up everything in the database | `npm run db:backup` → `backups\ssc-YYYYMMDD-HHMM.dump` |
-| Check a backup restores completely (uses a scratch copy, live data untouched) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 verify` |
-| Restore a backup (replaces the current data; asks you to type YES) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 restore backups\<file>.dump` |
+| Back up everything in the database | `npm run db:backup` → straight to Google Drive (for a file on this PC: `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 backup -Local`) |
+| Check a backup restores completely (uses a scratch copy, live data untouched) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 verify <file>.dump` |
+| Restore a backup (replaces the current data; asks you to type YES) | `powershell -ExecutionPolicy Bypass -File scripts\db.ps1 restore <file>.dump` (download the file from Drive first) |
 | Browse tables in a GUI | `npm run db:studio` (Prisma Studio, http://localhost:5555) |
 | Faster production build | `npm run build` then `npm start` |
 
@@ -48,7 +48,7 @@ Forgot your password? With no e-mail service configured, run `npm run reset-link
 | Page images of the GA book, uploaded PDFs | `.localdb\storage\pages`, `.localdb\storage\pdfs` | ~455 MB |
 | Figures of the CGL papers | `.localdb\storage\ext\cgl` | ~176 MB |
 | Downloaded CGL dataset (source of the Quant/Reasoning/English PYQs) | `.localdb\external\ssc-all-exam` | ~136 MB |
-| Database backups you make | `backups\` | |
+| Database backups | Google Drive, folder "CGL Prep OS backups" (`backups\` only for `-Local` ones) | |
 | Settings & connection string | `.env` (secret, never committed) | |
 | Your original PDFs | project folder root (never committed) | |
 
@@ -82,22 +82,25 @@ GitHub holds only the **code**. The database, page images, figures, PDFs, `.env`
 they are large, they contain your personal progress, and the books and dataset are copyrighted.
 ### Automatic daily backup
 A Windows scheduled task, **"SSC Prep daily backup"**, runs every day at **21:00**. If the PC is off then, it runs
-as soon as the PC is on again. It writes `backups\ssc-YYYYMMDD-HHMM.dump` and keeps the newest **14** dumps. If the
+as soon as the PC is on again. It uploads `ssc-YYYYMMDD-HHMM.dump` straight to Google Drive, keeps
+only the **newest** one there and saves nothing on this PC. If the upload fails, the previous backup stays in Drive and
+*Settings → Backup* shows why. (With Drive database backup switched off, it saves to `backups\`, newest 14.) If the
 database isn't running, the task starts it for the backup and stops it again.
 
 * A `.dump` holds the **whole database**: the question bank and all your progress (attempts, revision schedule,
   mocks, errors, notes, flashcards, planner, settings, account). It does **not** hold the picture files in
   `.localdb\storage`.
 * Restoring was tested on 13 Dec 2026: all 29 tables came back with identical row counts. Re-check any time with
-  `scripts\db.ps1 verify`.
+  `scripts\db.ps1 verify <file.dump>`.
 * In the app, *Settings → Backup & restore → Full database backup* shows whether the task is on, its next run and
-  last result, lets you change the time, and has **Make & download a dump now** plus download links for the dumps
-  already in `backups\` (owner account only).
+  last result, lets you change the time, and has **Make & download a dump now** plus download links for any older
+  dumps still in `backups\` (owner account only).
 * See the task in *Task Scheduler → Task Scheduler Library*. Change the time with
   `scripts\db.ps1 schedule -At 07:30`; remove it with `scripts\db.ps1 unschedule`.
 
-**Off-PC copy (needed if the PC dies).** The `backups\` folder is on the same disk as everything else. Install
-Google Drive for desktop or OneDrive, then point the task at a synced folder:
+**Picture files.** The Drive backup does not contain `.localdb\storage`. To copy the pictures off this PC too, install
+Google Drive for desktop or OneDrive and point the task at a synced folder. The task then makes local dumps
+(`backups\`, newest 14) and copies them there **instead of** using the Drive upload:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\db.ps1 schedule -CopyTo "G:\My Drive\SSC-backup"
@@ -114,7 +117,8 @@ schedule, mocks, errors, notes, cards, theory, planner, settings); it is small, 
 option. Keep both.
 
 ### Google Drive backup (free, optional)
-Uploads a backup to a folder **"CGL Prep OS backups"** in your Google Drive and keeps the newest 14 there. The app uses
+Uploads a backup to a folder **"CGL Prep OS backups"** in your Google Drive and keeps only the newest one there (the older one goes
+to Drive's bin, which Google empties after 30 days). The app uses
 only the `drive.file` permission, so it can see the files it made and nothing else in your Drive. It costs nothing.
 
 1. Go to <https://console.cloud.google.com/>, create a project (any name), then *APIs & Services → Library* and
@@ -136,8 +140,8 @@ only the `drive.file` permission, so it can see the files it made and nothing el
    **Upload the full database dump** (untick the JSON backup if you only want the dump), and Save.
    *Back up now* makes a fresh dump and uploads it at once. The status line shows the last backup, like WhatsApp's.
 
-The daily Windows task then makes the `.dump`, keeps the newest 14 in `backups\`, and uploads it to Drive. If the PC was off at 21:00, it runs when the PC is next on. If you change `INTEGRATION_KEY` or Google
-revokes access, the status line says so: click *Connect Google Drive* again.
+The daily Windows task then uploads a fresh `.dump` straight to Drive, without saving it on this PC. If the PC was off at 21:00, it runs when the PC is next on. If you change `INTEGRATION_KEY` or Google
+revokes access, the status line says so: click *Reconnect Google Drive*.
 
 ## 3. Setting it up on another PC (from GitHub)
 

@@ -2,9 +2,12 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\db.ps1 <action> [options]
 #
 #   start | stop | status
-#   backup  [-Keep 14] [-CopyTo <folder>]   dump the database to backups\, keep the newest N dumps,
-#                                           and optionally copy the dump + picture files to <folder>
-#                                           (for example a Google Drive or OneDrive folder)
+#   backup                                  upload a dump straight to Google Drive (only the newest is kept there,
+#                                           nothing is saved on this PC). If Drive database backup is not switched
+#                                           on in Settings, it makes a local dump instead, as with -Local
+#   backup  -Local [-Keep 14]               dump the database to backups\ and keep the newest N dumps there
+#   backup  -CopyTo <folder> [-Keep 14]     as -Local, plus a copy of the dump + picture files in <folder>
+#                                           (for example a OneDrive folder)
 #   restore <file.dump>                     replace the ssc database with a dump (asks for confirmation)
 #   verify  [<file.dump>]                   restore a dump into a scratch database, compare row counts
 #                                           with the live database, then drop the scratch database
@@ -16,6 +19,7 @@ param(
   [int]$Keep = 14,
   [string]$CopyTo,
   [string]$At = "21:00",
+  [switch]$Local,
   [switch]$Yes
 )
 $ErrorActionPreference = "Stop"
@@ -63,19 +67,20 @@ switch ($Action) {
     $startedHere = $false
     if (-not (Test-Running)) { Start-Db; $startedHere = $true }
     try {
+      $envFile = Join-Path $root ".env"
+      if (-not $Local -and -not $CopyTo -and (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^\s*GOOGLE_CLIENT_ID\s*=\s*"?[^"\s]+' -Quiet)) {
+        Push-Location $root
+        try { & npx.cmd tsx --env-file=.env -r ./scripts/server-only-stub.cjs scripts/drive-backup.ts } finally { Pop-Location }
+        if ($LASTEXITCODE -eq 0) { break }
+        # Not replaced by a local file: Drive still has the previous backup and Settings shows the reason.
+        if ($LASTEXITCODE -ne 2) { throw "Google Drive backup failed: Settings -> Backup shows the reason. The previous backup in Drive was kept." }
+        Write-Host "Google Drive database backup is not switched on: saving a dump on this PC instead."
+      }
       New-Item -ItemType Directory -Force $backups | Out-Null
       $out = Join-Path $backups ("ssc-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".dump")
       & "$bin\pg_dump.exe" -h localhost -p $port -U postgres -Fc -f $out ssc
       if ($LASTEXITCODE -ne 0) { if (Test-Path $out) { Remove-Item $out }; throw "pg_dump failed." }
       Write-Host ("Backup written to {0} ({1:N1} MB)" -f $out, ((Get-Item $out).Length / 1MB))
-      # Google Drive (optional, only when GOOGLE_CLIENT_ID is set in .env): uploads the JSON backup of every
-      # user who switched daily Drive backup on in Settings, plus this dump for the owner.
-      $envFile = Join-Path $root ".env"
-      if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^\s*GOOGLE_CLIENT_ID\s*=\s*"?[^"\s]+' -Quiet)) {
-        Push-Location $root
-        try { & npx.cmd tsx --env-file=.env -r ./scripts/server-only-stub.cjs scripts/drive-backup.ts --dump $out } finally { Pop-Location }
-        if ($LASTEXITCODE -ne 0) { Write-Warning "Google Drive upload failed: Settings -> Backup shows the reason." }
-      }
     } finally {
       if ($startedHere) { & "$bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Null }
     }
@@ -108,7 +113,7 @@ switch ($Action) {
 
   "verify" {
     if (-not $File) { $File = (Get-ChildItem $backups -Filter "ssc-*.dump" | Sort-Object Name -Descending | Select-Object -First 1).FullName }
-    if (-not $File) { throw "No backup found in $backups." }
+    if (-not $File) { throw "No backup in $backups. Download the newest one from Google Drive and run: db.ps1 verify <file.dump>" }
     if (-not (Test-Running)) { Start-Db }
     $scratch = "ssc_restore_check"
     Invoke-Psql "postgres" "DROP DATABASE IF EXISTS $scratch" | Out-Null
@@ -138,7 +143,7 @@ switch ($Action) {
     # StartWhenAvailable: if the PC was off at that time, run as soon as it is on again.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
     Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger $trigger -Settings $settings `
-      -Description "Daily pg_dump of the SSC Prep database into $backups" -Force | Out-Null
+      -Description "Daily backup of the SSC Prep database to Google Drive (or to $backups if Drive backup is off)" -Force | Out-Null
     Write-Host "Scheduled '$taskName' daily at $At$(if ($CopyTo) { ", copying to $CopyTo" })."
   }
   "unschedule" { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false; Write-Host "Removed '$taskName'." }

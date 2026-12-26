@@ -94,7 +94,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "Settings, backup & profile", href: "/settings", features: [
     ["Study", "Subject quotas, Tier-I and Tier-II target seconds, new-day hour, streak minutes, silent timer, ladder, target score."],
-    ["Google Drive daily backup", "Connect once, switch on, and the 21:00 task uploads your backup (and the database dump for the owner). The status line shows the last backup.", "/settings?tab=backup"],
+    ["Google Drive daily backup", "Connect once, switch on, and the 21:00 task uploads your backup (the database dump for the owner) straight to Drive. Only the newest is kept there and nothing is saved on this PC. The status line shows the last backup.", "/settings?tab=backup"],
     ["Restore with dry run", "See what would change, pick sections, and protect verified records."],
     ["Exports", "CSV, Anki (TSV/CSV), printable sheets.", "/settings?tab=export"],
     ["Profile", "Year heatmap, streaks, readiness breakdown.", "/profile"],

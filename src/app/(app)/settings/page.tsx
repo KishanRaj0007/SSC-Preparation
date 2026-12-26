@@ -9,7 +9,7 @@ import { Card, HowTo, PageHeader, SUBJECT_SHORT } from "@/components/ui";
 import { requireUser, settingsOf, SUBJECTS } from "@/lib/auth";
 import { backupStaleness } from "@/lib/backup";
 import { db } from "@/lib/db";
-import { driveConfigured } from "@/lib/drive";
+import { DRIVE_EXPIRED, driveConfigured, isDriveExpired } from "@/lib/drive";
 import { localDumps, scheduleStatus } from "@/lib/dump";
 import { hasIntegrationKey } from "@/lib/secret-box";
 
@@ -43,6 +43,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   const schedTime = sched?.time ?? "21:00";
   const lastDrive = runs.find((r) => r.target === "drive" && r.kind === "json");
+  // the newest Drive run since connecting failed because Google ended the sign-in
+  const lastDriveRun = runs.find((r) => r.target === "drive");
+  const driveExpired = !!drive && !!lastDriveRun && !lastDriveRun.ok && lastDriveRun.createdAt > drive.createdAt && isDriveExpired(lastDriveRun.message);
   const lastOkDrive = runs.find((r) => r.target === "drive" && r.kind === "json" && r.ok);
   const ladder = s.intervals;
 
@@ -110,11 +113,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <p className="text-muted">One file with everything: the question bank, all progress, settings and accounts. Restore it with <code>scripts\db.ps1 restore &lt;file&gt;</code> (GUIDE.md section 3). Picture files are separate (<code>.localdb\storage</code>).</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <a href="/api/backup/dump" className="btn btn-violet btn-sm"><Download className="h-4 w-4" /> Make & download a dump now</a>
-                  <span className="text-xs text-muted">Takes a few seconds; a copy is also kept in <code>backups\</code> (newest 14).</span>
+                  <span className="text-xs text-muted">Takes a few seconds. It goes to your browser&apos;s Downloads; the app keeps no other copy on this PC.</span>
                 </div>
                 {dumps.length > 0 && (
                   <div>
-                    <div className="label">Dumps on this PC</div>
+                    <div className="label">Older dumps still on this PC ({dumps.length}, in <code>backups\</code>)</div>
                     <ul className="space-y-1">
                       {dumps.slice(0, 5).map((d) => (
                         <li key={d.name} className="flex items-center gap-2 text-xs">
@@ -130,7 +133,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   {!sched?.supported ? (
                     <p className="text-xs text-muted">Scheduling from here works on the Windows PC that runs the app.</p>
                   ) : sched.exists ? (
-                    <p className="text-xs"><span className="text-ok">On: every day at {sched.time}.</span> <span className="text-muted">Next run {sched.nextRun ? when(new Date(sched.nextRun)) : "—"}{sched.lastRun ? ` · last run ${when(new Date(sched.lastRun))} (${sched.lastResult === "0" ? "OK" : `code ${sched.lastResult}`})` : ""}. If the PC is off then, it runs as soon as it is on. Keeps the newest 14 dumps{s.backup.driveEnabled && s.backup.driveDump && drive ? " and uploads the dump to Google Drive" : ""}.</span></p>
+                    <p className="text-xs"><span className="text-ok">On: every day at {sched.time}.</span> <span className="text-muted">Next run {sched.nextRun ? when(new Date(sched.nextRun)) : "—"}{sched.lastRun ? ` · last run ${when(new Date(sched.lastRun))} (${sched.lastResult === "0" ? "OK" : `code ${sched.lastResult}`})` : ""}. If the PC is off then, it runs as soon as it is on. {s.backup.driveEnabled && s.backup.driveDump && drive ? "Uploads straight to Google Drive; nothing is saved on this PC." : "Google Drive database backup is off, so it saves the dump in backups\\ on this PC (newest 14)."}</span></p>
                   ) : (
                     <p className="text-xs text-warn">Not scheduled yet: choose a time and press Turn on.</p>
                   )}
@@ -150,14 +153,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <span className="flex flex-wrap items-center gap-1.5">
                   {lastDumpDrive.ok ? <CheckCheck className="h-4 w-4 text-info" /> : <TriangleAlert className="h-4 w-4 text-bad" />}
                   <b>Last database backup:</b> {lastOkDumpDrive ? <>{when(lastOkDumpDrive.createdAt)} <span className="text-muted">· {mb(lastOkDumpDrive.bytes)} · Google Drive</span></> : "never succeeded"}
-                  {!lastDumpDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDumpDrive.createdAt)} failed: {lastDumpDrive.message}</span>}
+                  {!lastDumpDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDumpDrive.createdAt)} failed: {isDriveExpired(lastDumpDrive.message) ? DRIVE_EXPIRED : lastDumpDrive.message}</span>}
                 </span>
               ) : <span className="block text-muted">No database dump in Drive yet.</span>)}
               {(!owner || s.backup.driveJson) && (lastDrive ? (
                 <span className="flex flex-wrap items-center gap-1.5">
                   {lastDrive.ok ? <CheckCheck className="h-4 w-4 text-info" /> : <TriangleAlert className="h-4 w-4 text-bad" />}
                   <b>Last JSON backup:</b> {when(lastOkDrive?.createdAt ?? lastDrive.createdAt)} {lastOkDrive && <span className="text-muted">· {mb(lastOkDrive.bytes)} · Google Drive</span>}
-                  {!lastDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDrive.createdAt)} failed: {lastDrive.message}</span>}
+                  {!lastDrive.ok && <span className="w-full text-xs text-bad">Last attempt {when(lastDrive.createdAt)} failed: {isDriveExpired(lastDrive.message) ? DRIVE_EXPIRED : lastDrive.message}</span>}
                 </span>
               ) : <span className="block text-muted">No JSON backup in Drive yet.</span>)}
             </div>
@@ -179,14 +182,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             ) : (
               <div className="space-y-3 text-sm">
-                <p className="flex items-center gap-1.5 text-ok"><Check className="h-4 w-4" /> Connected since {drive.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}. Files go to the Drive folder “CGL Prep OS backups” (newest 14 kept).</p>
+                {driveExpired ? (
+                  <div className="space-y-2">
+                    <p className="flex items-center gap-1.5 text-bad"><TriangleAlert className="h-4 w-4 shrink-0" /> Google ended this sign-in, so uploads to Drive have stopped.</p>
+                    <a href="/api/drive/connect" className="btn btn-primary">Reconnect Google Drive</a>
+                    <p className="text-xs text-muted">Happens every 7 days? Your OAuth app is still in <i>Testing</i>. First open Google Cloud Console → <b>Google Auth Platform → Audience</b> and click <b>Publish app</b>, then reconnect. Your settings and Drive folder are kept.</p>
+                  </div>
+                ) : <p className="flex items-center gap-1.5 text-ok"><Check className="h-4 w-4" /> Connected since {drive.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}. Files go to the Drive folder “CGL Prep OS backups” (only the newest backup is kept; the one before it goes to Drive&apos;s bin for 30 days).</p>}
                 <form action={saveBackupPrefs} className="space-y-2">
                   <label className="flex items-center gap-2"><input type="checkbox" name="driveEnabled" defaultChecked={s.backup.driveEnabled} /> Daily upload on (runs with the {schedTime} “SSC Prep daily backup” task)</label>
                   {owner && <label className="flex items-center gap-2"><input type="checkbox" name="driveDump" defaultChecked={s.backup.driveDump} /> Upload the full database dump (everything: question bank, progress, accounts)</label>}
                   {owner ? <label className="flex items-center gap-2"><input type="checkbox" name="driveJson" defaultChecked={s.backup.driveJson} /> Also upload the small JSON progress backup</label> : <input type="hidden" name="driveJson" value="on" />}
                   <button className="btn btn-sm">Save</button>
                 </form>
-                <div className="flex flex-wrap gap-2"><DriveNow /><form action={disconnectDrive}><button className="btn btn-sm text-bad">Disconnect</button></form></div>
+                <div className="flex flex-wrap gap-2"><DriveNow />{!driveExpired && <a href="/api/drive/connect" className="btn btn-sm">Reconnect</a>}<form action={disconnectDrive}><button className="btn btn-sm text-bad">Disconnect</button></form></div>
               </div>
             )}
           </Card>
@@ -208,7 +217,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Card title="JSON backup vs database dump: what is the difference?">
             <div className="grid gap-3 text-sm sm:grid-cols-2">
               <div><div className="font-semibold">JSON backup (this page / Google Drive)</div><p className="text-muted">Your personal progress: attempts, revision schedule, Error Notebook, notes, flashcards, plans, mocks, typing results, settings{owner ? ", and your edits to the question bank (verifications, corrections, solutions, custom theory)" : ""}. Small, portable, restorable into a fresh install that has the same question bank. It does <b>not</b> contain the 29k imported questions, PDFs or page pictures.</p></div>
-              <div><div className="font-semibold">Database dump (backups\ssc-*.dump)</div><p className="text-muted">The whole PostgreSQL database: the full question bank and everybody&apos;s progress. Made daily at 21:00 by the Windows task (newest 14 kept), restorable with <code>scripts\db.ps1 restore</code>. Picture files live in <code>.localdb\storage</code>; copy them with <code>db.ps1 backup -CopyTo &lt;folder&gt;</code>.</p></div>
+              <div><div className="font-semibold">Database dump (ssc-*.dump)</div><p className="text-muted">The whole PostgreSQL database: the full question bank and everybody&apos;s progress. Made daily by the Windows task and sent straight to Google Drive (only the newest is kept). To restore, download it from Drive and use <code>scripts\db.ps1 restore</code>. Picture files live in <code>.localdb\storage</code>; they are not in the Drive backup; copy them with <code>db.ps1 backup -CopyTo &lt;folder&gt;</code>.</p></div>
             </div>
           </Card>
 
