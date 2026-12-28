@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, Flame, Gauge, Layers, Play, Repeat, Target, Timer } from "lucide-react";
+import { CircleAlert, Flame, Gauge, Layers, Play, Repeat, Target, Timer } from "lucide-react";
 import Link from "next/link";
 import { settingsOf, requireUser, SUBJECTS } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 import { backupStaleness } from "@/lib/backup";
 import { readiness } from "@/lib/readiness";
 import { bankStats, chapterStats, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
-import { Bar, Card, fmt, HowTo, LinkBtn, MasteryBar, pct, Ring, Stat, SubjectDot, SUBJECT_SHORT } from "@/components/ui";
+import { Bar, Card, fmt, HowTo, LinkBtn, pct, Ring, Stat, SubjectDot } from "@/components/ui";
+import { StudyTile, SubjectTile } from "@/components/subject-progress";
 import { plain } from "@/lib/plain";
 
 export const metadata = { title: "Command Centre" };
@@ -32,7 +33,6 @@ export default async function Dashboard() {
   const examDays = s.examDate ? Math.ceil((new Date(s.examDate).getTime() - Date.now()) / 864e5) : null;
   const hour = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const maxWeek = Math.max(60, ...time.week.map((w) => w.minutes));
   const t2mocks = mocks.filter((m) => m.kind === "tier2" && m.maxScore);
   const ready = readiness({
     subjects: prog.subjects.map((x) => ({ code: x.code, attempts: x.attempts, correct: x.correct, avgSec: x.avgSec, targetSec: s.targetSecondsT2[x.code as keyof typeof s.targetSecondsT2] ?? 45, coverage: x.unique ? x.attempted / x.unique : 0 })),
@@ -65,7 +65,7 @@ export default async function Dashboard() {
               {resume && <LinkBtn href={resume.href} variant="violet"><Play size={15} /> {resume.label.length > 48 ? `${resume.label.slice(0, 46)}…` : resume.label}</LinkBtn>}
             </div>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
             <Ring value={coverage} size={104} label={pct(coverage)} sub="PYQ coverage" />
             <Ring value={attempts ? correct / attempts : 0} size={104} label={attempts ? pct(correct / attempts) : "—"} sub="accuracy" />
             <Link href="/profile#readiness" title="Readiness estimate: see how it is calculated"><Ring value={ready.pct / 100} size={104} label={`${ready.pct}%`} sub="ASO readiness*" /></Link>
@@ -100,37 +100,16 @@ export default async function Dashboard() {
       </div>
 
       {/* subject progress */}
-      <Card title="Subject progress" action={<Link href="/analytics" className="text-xs text-violet hover:underline">analytics →</Link>}>
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-        <div className="space-y-3.5">
+      <Card title={<span className="text-base">Subject progress</span>} action={<Link href="/analytics" className="text-sm text-violet hover:underline">analytics →</Link>}>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {prog.subjects.filter((x) => SUBJECTS.includes(x.code as never)).map((x) => (
-            <div key={x.code}>
-              <div className="mb-1 flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 font-semibold"><SubjectDot code={x.code} />{SUBJECT_SHORT[x.code]}</span>
-                <span className="text-xs text-muted tabular-nums">
-                  {fmt(x.attempted)}/{fmt(x.unique)} · {x.accuracy == null ? "—" : pct(x.accuracy)} · {x.avgSec ? `${Math.round(x.avgSec)}s` : "—"}
-                </span>
-              </div>
-              <MasteryBar red={x.red} yellow={x.yellow} green={x.green} total={Math.max(x.unique, 1)} />
-              {x.unique === 0 && <div className="mt-1 text-[11px] text-warn">No questions imported yet.</div>}
-            </div>
+            <SubjectTile key={x.code} x={x} targetSec={s.targetSecondsT2[x.code as keyof typeof s.targetSecondsT2] ?? 45} />
           ))}
-        </div>
-        <div className="border-t hairline pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-          <div className="mb-2 flex items-center justify-between text-xs text-muted"><span className="inline-flex items-center gap-1"><Clock size={12} />Study hours · last 7 days</span><span>{(time.weekMin / 60).toFixed(1)} h</span></div>
-          <div className="flex h-16 items-end gap-1.5">
-            {time.week.map((w) => (
-              <div key={w.day} className="flex flex-1 flex-col items-center gap-1">
-                <div className="w-full rounded-t-md brand-bar opacity-90" style={{ height: `${Math.max(3, (w.minutes / maxWeek) * 52)}px` }} title={`${w.day}: ${(w.minutes / 60).toFixed(1)} h`} />
-                <span className="text-[9.5px] text-faint">{new Date(w.day).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "narrow" })}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+          <StudyTile week={time.week} weekMin={time.weekMin} />
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
         <Card title="Where you're losing marks">
           {leaks.length === 0 ? <p className="text-sm text-muted">No leaks detected yet. They appear once you have enough attempts (5+ per pattern, 15+ per chapter).</p> : (
             <ul className="space-y-2 text-sm">
