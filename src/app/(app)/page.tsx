@@ -4,6 +4,7 @@ import { settingsOf, requireUser, SUBJECTS } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { backupStaleness } from "@/lib/backup";
+import { sessionCounts } from "@/lib/practice-progress";
 import { readiness } from "@/lib/readiness";
 import { bankStats, chapterStats, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
 import { Bar, Card, fmt, HowTo, LinkBtn, pct, Ring, Stat, SubjectDot } from "@/components/ui";
@@ -24,6 +25,7 @@ export default async function Dashboard() {
     db.mockAttempt.findFirst({ where: { userId: user.id, submittedAt: null, deadlineAt: { gt: new Date(Date.now() - 60_000) } }, orderBy: { startedAt: "desc" } }),
   ]);
   const stale = await backupStaleness(user, s);
+  const open = lastSession && (await sessionCounts(user.id, [lastSession], s.skipUnverified)).get(lastSession.id);
   const attempted = prog.subjects.reduce((a, x) => a + x.attempted, 0);
   const attempts = prog.subjects.reduce((a, x) => a + x.attempts, 0);
   const correct = prog.subjects.reduce((a, x) => a + x.correct, 0);
@@ -40,7 +42,7 @@ export default async function Dashboard() {
     mockCount: t2mocks.length, studyDays14: time.days14, target: s.targetScore,
   });
   const resume = openMock ? { href: `/mocks/${openMock.id}`, label: `Resume mock: ${openMock.title}` }
-    : lastSession && lastSession.position < lastSession.questionIds.length ? { href: `/practice/${lastSession.id}`, label: `Resume: ${lastSession.title} (${lastSession.position}/${lastSession.questionIds.length})` } : null;
+    : lastSession && open?.left ? { href: `/practice/${lastSession.id}`, label: `Resume (${open.answered}/${open.answered + open.left} done): ${lastSession.title}` } : null;
 
   return (
     <div className="space-y-5">

@@ -8,6 +8,7 @@ import { Card, PageHeader, SUBJECT_SHORT, pct } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { buildWhere, usableWhere } from "@/lib/questions";
+import { sessionCounts } from "@/lib/practice-progress";
 import { patternStats } from "@/lib/stats";
 import { plain } from "@/lib/plain";
 import { unverifiedByPattern } from "@/lib/text-status";
@@ -34,6 +35,9 @@ export default async function PatternPage({ params, searchParams }: { params: Pr
   // the same rules the practice set uses, so each number is what "Practise" can serve
   const counts = await Promise.all(WHICH.map(async ([status]) =>
     db.question.count({ where: { AND: [await buildWhere(user.id, { patternIds: [p.id], status: status || undefined, skipUnverified }), usableWhere(false)] } })));
+  // the latest set of this pattern, if it was left half-way: "Practise" would start a new one with other questions
+  const last = await db.practiceSession.findFirst({ where: { userId: user.id, mode: "pattern", filters: { path: ["query"], string_contains: `pattern=${p.id}` } }, orderBy: { startedAt: "desc" } });
+  const open = last && (await sessionCounts(user.id, [last], skipUnverified)).get(last.id);
   const [years, sample] = await Promise.all([
     db.$queryRaw<{ y: number; n: bigint }[]>`SELECT q."examYear" y, count(*) n FROM "QuestionPattern" qp JOIN "Question" q ON q.id=qp."questionId" WHERE qp."patternId"=${p.id} AND q."examYear" IS NOT NULL GROUP BY 1 ORDER BY 1`,
     db.question.findMany({ where: { patterns: { some: { patternId: p.id } }, duplicateOfId: null }, take: 8, orderBy: { examYear: "desc" }, select: { id: true, code: true, text: true, examRaw: true } }),
@@ -53,6 +57,12 @@ export default async function PatternPage({ params, searchParams }: { params: Pr
             <select name="sort" defaultValue="random" className="input !w-auto !py-1.5 text-sm" aria-label="Order"><option value="random">Random</option><option value="newest">Newest first</option><option value="sequential">Book order</option></select>
             <button className="btn btn-primary"><Play className="h-4 w-4" /> Practise</button>
           </form>} />
+      {last && !!open?.answered && open.left > 0 && (
+        <div className="card flex flex-wrap items-center gap-3 border-violet/40 p-3 text-sm">
+          <span className="flex-1"><b>You have an unfinished set:</b> {open.answered} of {open.answered + open.left} done. <span className="text-muted">Practise starts a new set.</span></span>
+          <Link href={`/practice/${last.id}`} className="btn btn-violet btn-sm"><Play className="h-4 w-4" /> Resume it</Link>
+        </div>
+      )}
       {empty && <div className="card border-warn/40 p-3 text-sm text-warn">No more questions of that kind in this pattern. Pick another choice from the list.</div>}
       <TextFilter n={bad} where="in this pattern" />
       {stat && (

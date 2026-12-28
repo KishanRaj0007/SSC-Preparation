@@ -11,6 +11,7 @@ import { Card, ColorChip, Empty, HowTo, PageHeader, SubjectDot, VChip, fmt } fro
 import { requireUser, settingsOf } from "@/lib/auth";
 import { BOOKMARK_TAGS } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { sessionCounts } from "@/lib/practice-progress";
 import { buildWhere, endOfToday, filterQuery, parseFilter } from "@/lib/questions";
 import { plain } from "@/lib/plain";
 import { isTextUnverified, textOk } from "@/lib/text-status";
@@ -61,6 +62,8 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
     }),
     db.collection.findMany({ where: { userId: user.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+
+  const progress = await sessionCounts(user.id, recent, skip);
 
   const qs = filterQuery(sp, NOT_FILTER); // the applied question filter only
   const filtered = [...qs.keys()].length > 0;
@@ -148,9 +151,9 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
             {recent.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <div className="min-w-0"><div className="truncate">{s.title}</div>
-                  <div className="text-xs text-muted">{Math.min(s.position, s.questionIds.length)}/{s.questionIds.length} · {s.startedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</div></div>
+                  <div className="text-xs text-muted">{progress.get(s.id)?.answered ?? 0} of {s.questionIds.length} answered · {s.startedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</div></div>
                 <div className="flex items-center gap-2">
-                  <Link href={`/practice/${s.id}`} className="btn btn-ghost btn-sm">{s.position >= s.questionIds.length ? "Review" : "Resume"}</Link>
+                  <Link href={`/practice/${s.id}`} className="btn btn-ghost btn-sm">{progress.get(s.id)?.left ? "Resume" : "Review"}</Link>
                   <form action={deletePracticeSession}><input type="hidden" name="id" value={s.id} /><button className="text-faint hover:text-bad" title="Delete this session (your answers stay in history)"><Trash2 size={14} /></button></form>
                 </div>
               </li>

@@ -6,6 +6,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setSkipUnverified } from "@/app/actions/prefs";
+import { resumeIndex } from "@/lib/resume";
 import { Md } from "./markdown";
 import { SwitchFace } from "./switch";
 import { cx, SubjectDot } from "./ui";
@@ -27,7 +28,7 @@ type Sol = {
 type QState = { attempts: number; color: string; bookmarked: boolean; bookmarkTags?: string[]; inBank?: boolean; retired?: boolean; longMethod?: boolean };
 type Loaded = { question: Q; state: QState | null; note: string; pageImage: string | null; diagram: string | null; solution?: Sol };
 type ErrInfo = { id: string; severity: string; resolved: boolean; relapsed: boolean } | null;
-type Result = { correct: boolean | null; selected: string | null; timeMs: number; capped?: boolean; error?: ErrInfo; outcome?: { color: string; dueAt: string; intervalDays: number; needsSpeed: boolean } | null };
+type Result = { correct: boolean | null; selected: string | null; timeMs: number; capped?: boolean; restored?: boolean; error?: ErrInfo; outcome?: { color: string; dueAt: string; intervalDays: number; needsSpeed: boolean } | null };
 const BOOKMARK_TAGS = ["Good Shortcut", "Tricky Concept", "Calculation Heavy", "Revise Before Exam", "Disputed Key"];
 
 const ERR = [
@@ -38,29 +39,25 @@ const ERR = [
 const LETTER = ["A", "B", "C", "D", "E"];
 
 async function post(url: string, body: unknown) {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }); // keepalive: finishes even if the page is left
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText);
   return r.json();
 }
 
-export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec, targetSecT2, hardCap, silent: silent0, nextBatch, unverified, hideUnverified }: {
+export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec, targetSecT2, hardCap, silent: silent0, nextBatch, unverified, hideUnverified, saved }: {
   sessionId: string; title: string; ids: string[]; startAt: number; targetSec: Record<string, number>; targetSecT2: Record<string, number>; timed: boolean;
   hardCap?: boolean; silent?: boolean; nextBatch?: string | null;
   unverified: string[]; hideUnverified: boolean; // questions of this set with unverified text, and the user's switch
+  saved: Record<string, Result>; // answers already given in this set
 }) {
   const [ids, setIds] = useState(ids0);
   const [silent, setSilent] = useState(!!silent0);
   const [injected, setInjected] = useState<Record<string, string>>({});
   const [bad, setBad] = useState(() => new Set(unverified));
   const [hide, setHide] = useState(hideUnverified);
-  const [idx, setIdx] = useState(() => {
-    const at = Math.min(startAt, ids0.length - 1);
-    if (!hideUnverified) return at;
-    const next = ids0.findIndex((q, i) => i >= at && !unverified.includes(q));
-    return next < 0 ? at : next;
-  });
+  const [idx, setIdx] = useState(() => resumeIndex(ids0, startAt, (q) => !saved[q] && !(hideUnverified && unverified.includes(q))));
   const [cache, setCache] = useState<Record<string, Loaded>>({});
-  const [results, setResults] = useState<Record<string, Result>>({});
+  const [results, setResults] = useState<Record<string, Result>>(saved);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const [sel, setSel] = useState<string | null>(null);
   const [conf, setConf] = useState<1 | 2 | 3>(2);
@@ -76,6 +73,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   const [finished, setFinished] = useState(false);
   const startRef = useRef(0);
   const accRef = useRef(0);
+  const movedRef = useRef(false); // the user has answered or changed question since opening
 
   const id = ids[idx];
   const cur = cache[id];
@@ -100,14 +98,32 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
 
   useEffect(() => { startRef.current = Date.now(); }, []);
 
+  // The back and forward buttons can bring up a copy of this page from before the latest answers: fetch them.
+  useEffect(() => {
+    let on = true;
+    fetch(`/api/practice/${sessionId}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: { ids: string[]; unverified: string[]; results: Record<string, Result>; position: number } | null) => {
+      if (!on || !d || (d.ids.length === ids0.length && Object.keys(d.results).every((q) => saved[q]))) return;
+      const skip = new Set(d.unverified);
+      setIds(d.ids); setBad(skip);
+      setResults((r) => ({ ...d.results, ...r }));
+      if (movedRef.current) setIdx((i) => Math.max(0, d.ids.indexOf(ids0[i])));
+      else {
+        setIdx(resumeIndex(d.ids, d.position, (q) => !d.results[q] && !(hideUnverified && skip.has(q))));
+        setSel(null); accRef.current = 0; startRef.current = Date.now(); setElapsed(0);
+      }
+    }).catch(() => {});
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // load current + prefetch next (state is only set after the fetch resolves)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!cache[id]) load(id).catch((e) => setErr(String(e)));
+    if (!cache[id] || (res && !cache[id].solution)) load(id, !!res).catch((e) => setErr(String(e)));
     const nxt = ids[step(idx + 1, 1)];
     if (nxt && !cache[nxt]) load(nxt).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, !!res]);
 
   // timer
   useEffect(() => {
@@ -126,6 +142,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
 
   /** Move to another question and reset the per-question UI. */
   const goTo = useCallback((n: number) => {
+    movedRef.current = true;
     setIdx(n);
     setSel(results[ids[n]]?.selected ?? null);
     setConf(2); setGuessed(false); setHintUsed(false); setShowHint(false); setShowPage(false); setErr(null);
@@ -135,6 +152,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
 
   const submit = useCallback(async (key: string | null, capped = false) => {
     if (res || busy || !cur) return;
+    movedRef.current = true;
     setBusy(true); setErr(null);
     const timeMs = spent();
     try {
@@ -240,7 +258,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
         </div>
         <div className="h-1 overflow-hidden rounded-full bg-panel-2"><div className="h-full brand-bar transition-all" style={{ width: `${((at + 1) / visible.length) * 100}%` }} /></div>
 
-        {!cur ? (
+        {!cur || (res && !cur.solution) ? (
           <div className="card grid h-64 place-items-center text-sm text-muted">{err ?? "Loading question…"}</div>
         ) : paused ? (
           <div className="card grid h-64 place-items-center text-center"><div><div className="font-semibold">Paused</div><button className="btn btn-primary mt-3" onClick={togglePause}><Play size={14} /> Resume</button></div></div>
@@ -470,8 +488,8 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onU
         <button className="btn btn-ghost btn-sm" onClick={toggleBm}>{bm ? <BookmarkCheck size={14} className="text-violet" /> : <Bookmark size={14} />} {bm ? "Bookmarked" : "Bookmark"}</button>
         <button className="btn btn-ghost btn-sm" onClick={card}><Plus size={14} /> Flashcard</button>
         <button className="btn btn-ghost btn-sm" onClick={toggleUpsolve} title={bank ? "Take it out of the Up-solve tab" : "Keep it in the Up-solve tab to practise again. The revision schedule does not change."}>{bank ? <ListChecks size={14} className="text-violet" /> : <ListPlus size={14} />} {bank ? "In Up-solve (undo)" : "Add to Up-solve"}</button>
-        {/* the state was read before this answer, so its attempts = times solved again, this one included */}
-        {bank && <span className="chip chip-violet">revised {q.state?.attempts ?? 0}×</span>}
+        {/* read before this answer, attempts = times solved again, this one included; for a reopened set it already counts this one */}
+        {bank && <span className="chip chip-violet">revised {Math.max(0, (q.state?.attempts ?? 0) - (res.restored ? 1 : 0))}×</span>}
         {res.correct && <button className={cx("btn btn-ghost btn-sm", longM && "border-warn text-warn")} onClick={longMethod} title="Solved, but with a long method: practise it again in the speed drill"><Timer size={14} /> {longM ? "Long method ✓" : "Solved via long method"}</button>}
         <button className="btn btn-ghost btn-sm" onClick={retire} title="Mastered for good: stop showing it in revision (undo any time)"><Archive size={14} /> {retired ? "Retired (undo)" : "Retire"}</button>
         {q.pageImage && <button className="btn btn-ghost btn-sm" onClick={onShowPage}><Eye size={14} /> Original page</button>}
