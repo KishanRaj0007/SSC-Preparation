@@ -54,6 +54,24 @@ export async function setSkipUnverified(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** The id shown with the rating: 3–24 letters, digits, "_", "." or "-". */
+export async function saveHandle(fd: FormData) {
+  const user = await requireUser();
+  const handle = String(fd.get("handle") ?? "").trim();
+  if (!/^[A-Za-z0-9_.-]{3,24}$/.test(handle)) return;
+  const { db } = await import("@/lib/db");
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...((user.settings ?? {}) as object), handle } } });
+  revalidatePath("/", "layout");
+}
+
+/** Colour the whole site by rating, or keep the original crimson and violet. */
+export async function setRankTheme(fd: FormData) {
+  const user = await requireUser();
+  const { db } = await import("@/lib/db");
+  await db.user.update({ where: { id: user.id }, data: { settings: { ...((user.settings ?? {}) as object), rankTheme: fd.get("on") === "1" } } });
+  revalidatePath("/", "layout");
+}
+
 /** Backup switches: daily Google Drive backup on/off, include the database dump (owner). */
 export async function saveBackupPrefs(fd: FormData) {
   const user = await requireUser();

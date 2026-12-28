@@ -19,7 +19,22 @@
   --yellow: #f5b342;
   --red: #f43f5e;
   --info: #60a5fa;
-  --glow: 0 0 0 1px rgba(139, 92, 246, 0.12), 0 8px 30px -12px rgba(139, 92, 246, 0.25);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--violet) 12%, transparent), 0 8px 30px -12px color-mix(in srgb, var(--violet) 25%, transparent);
+  /* rating colours, as on Codeforces, tuned to stay readable here: text, then a darker one for white-on-colour buttons */
+  --r-gray: #a9b0c0;
+  --r-gray-2: #5a6275;
+  --r-green: #4ade80;
+  --r-green-2: #15803d;
+  --r-cyan: #2dd4bf;
+  --r-cyan-2: #0f766e;
+  --r-blue: #7aa7ff;
+  --r-blue-2: #1d4ed8;
+  --r-violet: #dd7bf5;
+  --r-violet-2: #9d17b8;
+  --r-orange: #ffa94d;
+  --r-orange-2: #b45309;
+  --r-red: #ff6b6b;
+  --r-red-2: #c81e1e;
   color-scheme: dark;
 }
 
@@ -41,8 +56,40 @@
   --yellow: #c98a10;
   --red: #e11d48;
   --glow: 0 1px 2px rgba(20, 10, 40, 0.06), 0 6px 20px -12px rgba(76, 29, 149, 0.25);
+  --r-gray: #5f6675;
+  --r-gray-2: #4b5261;
+  --r-green: #15803d;
+  --r-green-2: #166534;
+  --r-cyan: #0f766e;
+  --r-cyan-2: #115e59;
+  --r-blue: #1d4ed8;
+  --r-blue-2: #1e40af;
+  --r-violet: #a21caf;
+  --r-violet-2: #86198f;
+  --r-orange: #b45309;
+  --r-orange-2: #92400e;
+  --r-red: #dc2626;
+  --r-red-2: #b91c1c;
   color-scheme: light;
 }
+
+/* Whole-site theme by rating: the two brand colours become the rank colour. Green, yellow and red keep their
+   meaning (right, slow, wrong) in every theme. */
+[data-rank="gray"] { --violet: var(--r-gray); --violet-2: var(--r-gray-2); }
+[data-rank="green"] { --violet: var(--r-green); --violet-2: var(--r-green-2); }
+[data-rank="cyan"] { --violet: var(--r-cyan); --violet-2: var(--r-cyan-2); }
+[data-rank="blue"] { --violet: var(--r-blue); --violet-2: var(--r-blue-2); }
+[data-rank="violet"] { --violet: var(--r-violet); --violet-2: var(--r-violet-2); }
+[data-rank="orange"] { --violet: var(--r-orange); --violet-2: var(--r-orange-2); }
+[data-rank="red"] { --violet: var(--r-red); --violet-2: var(--r-red-2); }
+[data-rank] {
+  --crimson: var(--violet-2);
+  --crimson-2: color-mix(in srgb, var(--violet-2) 82%, black);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--violet) 12%, transparent), 0 8px 30px -12px color-mix(in srgb, var(--violet) 25%, transparent);
+}
+[data-rank] .text-crimson { color: var(--violet); }
+[data-rank] .bg-violet.text-white { background: var(--violet-2); }
+[data-rank] .btn-violet:hover { background: var(--crimson-2); }
 
 @theme inline {
   --color-bg: var(--bg);
@@ -81,14 +128,14 @@ body {
 /* subtle ambient backdrop — static, no animation */
 .ambient {
   background:
-    radial-gradient(900px 500px at 100% -10%, rgba(139, 92, 246, 0.09), transparent 60%),
-    radial-gradient(700px 420px at -10% 110%, rgba(225, 29, 72, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% -10%, color-mix(in srgb, var(--violet) 9%, transparent), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, color-mix(in srgb, var(--crimson) 7%, transparent), transparent 60%),
     var(--bg);
 }
 [data-theme="light"] .ambient {
   background:
-    radial-gradient(900px 500px at 100% -10%, rgba(124, 58, 237, 0.07), transparent 60%),
-    radial-gradient(700px 420px at -10% 110%, rgba(209, 18, 63, 0.05), transparent 60%),
+    radial-gradient(900px 500px at 100% -10%, color-mix(in srgb, var(--violet) 7%, transparent), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, color-mix(in srgb, var(--crimson) 5%, transparent), transparent 60%),
     var(--bg);
 }
 
@@ -183,7 +230,7 @@ body {
 .select:focus,
 .textarea:focus {
   border-color: var(--violet);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 18%, transparent);
 }
 .label {
   font-size: 0.75rem;

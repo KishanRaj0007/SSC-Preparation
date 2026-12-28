@@ -103,7 +103,8 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Google Drive daily backup", "Connect once, switch on, and the 21:00 task uploads your backup (the database dump for the owner) straight to Drive. Only the newest is kept there and nothing is saved on this PC. The status line shows the last backup.", "/settings?tab=backup"],
     ["Restore with dry run", "See what would change, pick sections, and protect verified records."],
     ["Exports", "CSV, Anki (TSV/CSV), printable sheets.", "/settings?tab=export"],
-    ["Profile", "Year heatmap, streaks, readiness breakdown.", "/profile"],
+    ["Profile", "Your CGL rating and title, rating graph, subject ratings, year heatmap, streaks, readiness breakdown.", "/profile"],
+    ["CGL rating", "A Codeforces-style number from your own answers and mocks. Its colour is the colour of the site; switch that off, or preview other ranks, on the Profile page.", "/profile#rating-method"],
   ]},
 ];
 

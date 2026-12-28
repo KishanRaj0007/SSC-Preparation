@@ -5,7 +5,11 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import type { RankColor } from "@/lib/rating";
+import { Avatar, Handle } from "./rank";
 import { cx } from "./ui";
+
+type ShellUser = { handle: string; email: string; rating: number; title: string; color: RankColor };
 
 const NAV = [
   { group: "Today", items: [
@@ -42,7 +46,7 @@ export function Shell({
   children, user, counts, streak, themeToggle,
 }: {
   children: React.ReactNode;
-  user: { name: string | null; email: string };
+  user: ShellUser;
   counts: { due: number; cards: number };
   streak: number;
   themeToggle: React.ReactNode;
@@ -100,11 +104,18 @@ export function Shell({
             <button className="btn btn-ghost btn-sm lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={16} /></button>
             <form action="/search" className="relative max-w-md flex-1">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-              <input name="q" placeholder="Search questions, patterns, formulas, facts…" className="input h-9 pl-9 text-sm" />
+              <input name="q" placeholder="Search questions, patterns, formulas, facts…" className="input h-9 !pl-9 text-sm" />
             </form>
             <div className="ml-auto flex items-center gap-2">
-              <span className="chip chip-violet hidden sm:inline-flex" title="Days in a row with ≥5 minutes of study"><Flame size={12} /> {streak}-day streak</span>
-              <Link href="/practice/start?mode=revision" prefetch={false} className="btn btn-primary btn-sm hidden sm:inline-flex"><Sparkles size={14} /> Revise {counts.due > 0 ? counts.due : ""}</Link>
+              <span className="chip chip-violet max-sm:!hidden" title="Days in a row with ≥5 minutes of study"><Flame size={12} /> {streak}-day streak</span>
+              <Link href="/practice/start?mode=revision" prefetch={false} className="btn btn-primary btn-sm max-sm:!hidden"><Sparkles size={14} /> Revise {counts.due > 0 ? counts.due : ""}</Link>
+              <Link href="/profile" title={`${user.handle} · ${user.title}, rating ${user.rating}. Open your profile`} aria-label={`Profile: ${user.handle}, ${user.title}, rating ${user.rating}`} className="flex items-center gap-2 rounded-full border hairline p-0.5 hover:bg-panel-2 md:pr-3">
+                <Avatar name={user.handle} color={user.color} size={32} />
+                <span className="hidden leading-tight md:block">
+                  <Handle name={user.handle} color={user.color} legendary={user.rating >= 3000} className="block text-[13px]" />
+                  <span className="block text-[10.5px] text-muted">{user.title} · <b className="tabular-nums text-text">{user.rating}</b></span>
+                </span>
+              </Link>
             </div>
           </div>
         </header>
@@ -140,12 +151,12 @@ function Brand() {
   );
 }
 
-function UserBox({ user, themeToggle }: { user: { name: string | null; email: string }; themeToggle: React.ReactNode }) {
+function UserBox({ user, themeToggle }: { user: ShellUser; themeToggle: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 border-t hairline px-4 py-3">
-      <div className="grid h-8 w-8 place-items-center rounded-full bg-panel-2 text-xs font-bold text-violet">{(user.name ?? user.email)[0]?.toUpperCase()}</div>
+      <Avatar name={user.handle} color={user.color} size={32} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-semibold">{user.name ?? "Aspirant"}</div>
+        <Handle name={user.handle} color={user.color} legendary={user.rating >= 3000} className="block truncate text-[13px]" />
         <div className="truncate text-[11px] text-faint">{user.email}</div>
       </div>
       {themeToggle}

@@ -1,8 +1,10 @@
-import Link from "next/link";
-import { Card, fmt, HowTo, PageHeader, pct, Stat, SUBJECT_SHORT } from "@/components/ui";
+import { RatingHero, RatingMethod } from "@/components/rating-profile";
+import { Card, fmt, HowTo, pct, Stat, SUBJECT_SHORT } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { studyDate } from "@/lib/questions";
 import { readiness } from "@/lib/readiness";
+import { userRating } from "@/lib/rating-data";
 import { studyTime, userProgress } from "@/lib/stats";
 
 export const metadata = { title: "Profile" };
@@ -14,11 +16,12 @@ const SHADE = ["bg-panel-2", "bg-violet/25", "bg-violet/50", "bg-violet/75", "bg
 export default async function ProfilePage() {
   const user = await requireUser();
   const s = settingsOf(user);
-  const [time, prog, mocks, solvedDays, attemptsTotal] = await Promise.all([
+  const [time, prog, mocks, solvedDays, attemptsTotal, rating] = await Promise.all([
     studyTime(user.id, s), userProgress(user.id, s.skipUnverified),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null }, kind: "tier2" }, select: { score: true, maxScore: true } }),
     db.$queryRaw<{ d: string; n: bigint }[]>`SELECT to_char(("createdAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') d, count(*) n FROM "Attempt" WHERE "userId" = ${user.id} AND "createdAt" > now() - interval '372 days' GROUP BY 1`,
     db.attempt.count({ where: { userId: user.id } }),
+    userRating(user.id),
   ]);
   const qByDay = new Map(solvedDays.map((r) => [r.d, Number(r.n)]));
   // 53 columns (weeks) × 7 rows (Sun..Sat), ending today
@@ -41,7 +44,8 @@ export default async function ProfilePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader kicker="Profile" title={user.name ?? user.email} subtitle={`${user.email} · joined ${user.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", month: "long", year: "numeric" })}`} actions={<Link href="/settings" className="btn btn-ghost btn-sm">Settings</Link>} />
+      <RatingHero rating={rating} handle={s.handle || user.name || "Aspirant"} hasHandle={!!s.handle} rankTheme={s.rankTheme} today={studyDate()}
+        about={`${user.name ? `${user.name} · ` : ""}joined ${user.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", month: "long", year: "numeric" })}`} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         <Stat label="Current streak" value={`${time.streak} d`} />
         <Stat label="Best streak" value={`${time.best} d`} />
@@ -93,6 +97,7 @@ export default async function ProfilePage() {
           </ol>
         </div>
       </Card>
+      <RatingMethod rating={rating} themed={s.rankTheme} />
       <HowTo items={["Every day you study at least the streak minutes (Settings → Study) shows on the heatmap. Practice, revision, mock and theory time is logged automatically; add offline study in the Planner.", "Revision-only and mock-only days (set in the Planner) keep your streak with any activity; rest days do not break it."]} />
     </div>
   );

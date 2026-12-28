@@ -97,6 +97,8 @@ export type UserSettings = {
   counts?: Record<string, number | null>; // questions per set last used in each tab; null = all
   skipUnverified?: boolean; // never serve questions whose text or options are marked "needs review"
   targetScore?: number; // Tier-II Paper-I target (out of 390)
+  handle?: string; // public-style id shown with the rating, e.g. on the profile
+  rankTheme?: boolean; // colour the whole site by rating (default on)
   bufferDays?: number; // days before the exam kept free for pure revision (pacing)
   backup?: { driveEnabled?: boolean; driveDump?: boolean; driveJson?: boolean; includePictures?: boolean; staleDays?: number; staleAttempts?: number; driveHour?: number };
   lastJsonBackupAt?: string;
@@ -121,6 +123,8 @@ export const DEFAULT_SETTINGS = {
   dayTypes: {} as Record<string, DayType>,
   silentTimer: false,
   skipUnverified: false,
+  handle: "",
+  rankTheme: true,
   targetScore: 340,
   backup: { driveEnabled: false, driveDump: true, driveJson: true, includePictures: false, staleDays: 7, staleAttempts: 300, driveHour: 21 },
 };
