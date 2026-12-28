@@ -19,7 +19,7 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader kicker="Pattern intelligence" title="Patterns" actions={<Link href="/coverage" className="btn btn-ghost">Coverage by sub-pattern</Link>}
         subtitle="A pattern is a recognisable question type with one solving approach. Mastery here is about the pattern; it never marks any question as completed." />
-      <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
+      <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included. Avg time is the average time you took per answer; questions you left unsolved are not in it.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
       <TextFilter />
       <div className="flex flex-wrap gap-2">
         <Link href="/patterns" className={`chip ${!subject ? "chip-violet" : ""}`}>All</Link>
@@ -36,11 +36,12 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
                   <div><div className="font-medium">{p.name}</div><div className="text-xs text-muted">{p.chapter ?? "General"}{bad.has(p.id) && <span className="text-warn"> · {bad.get(p.id)!.all} text unverified</span>}</div></div>
                   <span className={`chip ${TONE[p.level.tone]}`}>{p.level.label}</span>
                 </div>
-                <div className="mt-3 grid grid-cols-4 gap-2 text-xs text-muted">
+                <div className="mt-3 grid grid-cols-5 gap-2 text-xs text-muted">
                   <div><b className="block text-sm text-text">{p.total}</b>PYQs linked</div>
                   <div><b className="block text-sm text-text">{p.attempts}</b>attempts</div>
                   <div><b className="block text-sm text-text">{pct(p.coverage)}</b>attempted</div>
                   <div><b className="block text-sm text-text">{pct(p.accuracy)}</b>accuracy</div>
+                  <div><b className="block text-sm text-text">{p.avgSec == null ? "—" : `${Math.round(p.avgSec)}s`}</b>avg time</div>
                 </div>
                 <Bar className="mt-3" value={p.level.score} max={100} tone={p.level.tone === "muted" ? "brand" : p.level.tone} />
               </Link>

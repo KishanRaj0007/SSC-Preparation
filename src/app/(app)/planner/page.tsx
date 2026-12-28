@@ -49,7 +49,7 @@ export default async function PlannerPage() {
           {overdue > 0 && <form action={carryOver}><button className="btn btn-ghost"><ArrowRightLeft className="h-4 w-4" /> Carry over {overdue} unfinished</button></form>}
         </div>} />
       <HowTo items={[
-        "Add today's mission copies the Command Centre's mission in as tasks that track themselves: counters such as 12/15 fill in as you practise, and the task shows as done when the target is reached.",
+        "Add today's mission creates today's work, in priority order, as tasks that track themselves: counters such as 12/15 fill in as you practise, and the task shows as done when the target is reached.",
         "Routines are recurring tasks (e.g. Mon/Wed/Fri: 30 GA PYQs). Press Auto-fill week to create the next 7 days of tasks from them; it never duplicates.",
         "Set a day type per day: revision-only and mock-only days keep your streak with any activity, and the mission drops new PYQs on them. Rest days are skipped without breaking the streak.",
         "Pacing: PYQs left ÷ (days to exam − buffer) = PYQs needed per day; compared with your 7-day average gives Ahead / On track / Behind.",

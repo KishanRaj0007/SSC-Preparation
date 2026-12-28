@@ -76,7 +76,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <label><span className="label">Revision cap / day</span><input type="number" name="dailyRevisionCap" defaultValue={s.dailyRevisionCap} className="input" /></label>
                 <label><span className="label">Tier-II target (/390)</span><input type="number" name="targetScore" defaultValue={s.targetScore} className="input" /></label>
               </div>
-              <div><span className="label">New PYQs per day, by subject (Daily Mission quotas; total {s.dailyNewTarget})</span>
+              <div><span className="label">New PYQs per day, by subject (used by Add today&apos;s mission in the Planner; total {s.dailyNewTarget})</span>
                 <div className="grid grid-cols-5 gap-2">{SUBJECTS.map((k) => <label key={k} className="text-xs text-muted">{SUBJECT_SHORT[k]}<input type="number" min={0} name={`q_${k}`} defaultValue={s.quotas[k]} className="input" /></label>)}</div>
               </div>
             </div>

@@ -53,14 +53,15 @@ export async function GET(req: NextRequest) {
     const where: Prisma.QuestionStateWhereInput = {
       userId: user.id, suspended: false, retiredAt: null, ...dueWhere,
       ...(sev === "red" ? { color: "red" } : sev === "ry" ? { color: { in: ["red", "yellow"] } } : {}),
-      question: { AND: textOk(skipText), textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}) },
+      question: { AND: textOk(skipText), textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, ...(f.subjects?.length ? { subject: { code: { in: f.subjects } } } : {}), ...(f.chapterIds?.length ? { chapterId: { in: f.chapterIds } } : {}) },
     };
     const due = await db.questionState.findMany({ where, orderBy: [{ dueAt: "asc" }], select: { questionId: true, color: true } });
     total = due.length;
     const rank = { red: 0, yellow: 1, green: 2, none: 3 } as Record<string, number>;
     // pull-ahead keeps the soonest first; otherwise red → yellow → rest, oldest first within each
     ids = (scope === "ahead" ? due : due.sort((a, b) => (rank[a.color] ?? 3) - (rank[b.color] ?? 3))).map((d) => d.questionId).slice(0, limit);
-    const bits = [sev === "red" ? "red only" : sev === "ry" ? "red + yellow" : "", scope === "overdue" ? "overdue" : scope === "today" ? "due today" : scope === "ahead" ? "pulled ahead" : "", f.subjects?.map((x) => SUBJ[x]).join(" + ") ?? ""].filter(Boolean);
+    const topics = f.chapterIds?.length ? await db.chapter.findMany({ where: { id: { in: f.chapterIds } }, select: { name: true } }) : [];
+    const bits = [sev === "red" ? "red only" : sev === "ry" ? "red + yellow" : "", scope === "overdue" ? "overdue" : scope === "today" ? "due today" : scope === "ahead" ? "pulled ahead" : "", f.subjects?.map((x) => SUBJ[x]).join(" + ") ?? "", topics.length > 3 ? `${topics.length} topics` : topics.map((c) => c.name).join(" + ")].filter(Boolean);
     title = `Revision${bits.length ? ` — ${bits.join(" · ")}` : ""} (${ids.length} of ${total})`;
   } else if (mode === "errors" && sp.has("eq")) {
     // exactly what the Error Notebook filter shows (red first, most-missed first)

@@ -13,6 +13,7 @@ const NAV = [
     { href: "/revision", label: "Revision", icon: Repeat, badge: "due" as const },
     { href: "/patterns", label: "Patterns", icon: Layers },
     { href: "/upsolve", label: "Up-solve Problems", icon: ListChecks },
+    { href: "/planner", label: "Planner", icon: CalendarDays },
   ]},
   { group: "Learn", items: [
     { href: "/papers", label: "CGL Papers", icon: ScrollText },
@@ -26,7 +27,6 @@ const NAV = [
     { href: "/typing", label: "DEST Typing", icon: Keyboard },
     { href: "/errors", label: "Error Notebook", icon: TriangleAlert },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
-    { href: "/planner", label: "Planner", icon: CalendarDays },
     { href: "/notes", label: "Notes", icon: NotebookPen },
   ]},
   { group: "Data", items: [

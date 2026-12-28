@@ -47,8 +47,8 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
           </form>} />
       <TextFilter n={bad} where="in this pattern" />
       {stat && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[["Linked PYQs", stat.total], ["Questions attempted", `${stat.attempted} (${pct(stat.coverage)})`], ["Total attempts", stat.attempts], ["Accuracy", pct(stat.accuracy)], ["Mastery", stat.level.label]].map(([l, v]) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[["Linked PYQs", stat.total], ["Questions attempted", `${stat.attempted} (${pct(stat.coverage)})`], ["Total attempts", stat.attempts], ["Accuracy", pct(stat.accuracy)], ["Average time", stat.avgSec == null ? "—" : `${Math.round(stat.avgSec)}s`], ["Mastery", stat.level.label]].map(([l, v]) => (
             <div key={String(l)} className="card p-3"><div className="text-xs text-muted">{l}</div><div className="text-lg font-semibold">{v}</div></div>
           ))}
         </div>

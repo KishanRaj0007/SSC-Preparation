@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { CalendarClock, FastForward, Layers, RotateCcw, Sparkles, Waves, Zap } from "lucide-react";
 import Link from "next/link";
 import { pullAhead, smoothOverdue } from "@/app/actions/revision";
@@ -12,26 +13,33 @@ import { sqlTextOk, TEXT_UNVERIFIED, textOk } from "@/lib/text-status";
 
 export const metadata = { title: "Revision" };
 
-export default async function RevisionPage({ searchParams }: { searchParams: Promise<{ smoothed?: string; days?: string; pushed?: string }> }) {
+export default async function RevisionPage({ searchParams }: { searchParams: Promise<{ smoothed?: string; days?: string; pushed?: string; empty?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const s = settingsOf(user);
   const sod = startOfToday();
   const eod = endOfToday();
+  // dueAt is stored as UTC without a zone, so raw SQL must compare it with a UTC value
+  const sodSql = Prisma.sql`(${sod}::timestamptz AT TIME ZONE 'UTC')`, eodSql = Prisma.sql`(${eod}::timestamptz AT TIME ZONE 'UTC')`;
   const live = { userId: user.id, suspended: false, retiredAt: null };
-  const [bySubjectColor, forecast, cards, theory, speed, bank, retired, unverified] = await Promise.all([
+  const [bySubjectColor, forecast, cards, theory, speed, bank, retired, unverified, topics] = await Promise.all([
     db.$queryRaw<{ code: string; color: string; overdue: boolean; n: bigint }[]>`
-      SELECT s.code, qs.color, qs."dueAt" < ${sod} AS overdue, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId" JOIN "Subject" s ON s.id=q."subjectId"
-      WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eod} ${sqlTextOk(s.skipUnverified)} GROUP BY 1,2,3`,
+      SELECT s.code, qs.color, qs."dueAt" < ${sodSql} AS overdue, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId" JOIN "Subject" s ON s.id=q."subjectId"
+      WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eodSql} ${sqlTextOk(s.skipUnverified)} GROUP BY 1,2,3`,
     db.$queryRaw<{ day: string; n: bigint }[]>`
-      SELECT to_char(("dueAt" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId"
-      WHERE "userId"=${user.id} AND NOT suspended AND "retiredAt" IS NULL AND "dueAt" > ${eod} AND "dueAt" < ${eod}::timestamptz + interval '14 days' ${sqlTextOk(s.skipUnverified)} GROUP BY 1 ORDER BY 1`,
+      SELECT to_char(("dueAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS day, count(*) n FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId"
+      WHERE "userId"=${user.id} AND NOT suspended AND "retiredAt" IS NULL AND "dueAt" > ${eodSql} AND "dueAt" < ${eodSql} + interval '14 days' ${sqlTextOk(s.skipUnverified)} GROUP BY 1 ORDER BY 1`,
     db.flashcard.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.theoryState.count({ where: { userId: user.id, dueAt: { lte: eod } } }),
     db.questionState.count({ where: { userId: user.id, needsSpeed: true, lastCorrect: true, question: textOk(s.skipUnverified) } }),
     db.questionState.count({ where: { userId: user.id, inBank: true } }),
     db.questionState.count({ where: { userId: user.id, retiredAt: { not: null } } }),
     db.questionState.count({ where: { ...live, dueAt: { lte: eod }, question: TEXT_UNVERIFIED } }),
+    // topics with something to revise now, or within the 14 days "Pull ahead" covers
+    db.$queryRaw<{ id: string; name: string; code: string; due: bigint }[]>`
+      SELECT c.id, c.name, s.code, count(*) FILTER (WHERE qs."dueAt" <= ${eodSql}) due FROM "QuestionState" qs JOIN "Question" q ON q.id=qs."questionId" JOIN "Chapter" c ON c.id=q."chapterId" JOIN "Subject" s ON s.id=q."subjectId"
+      WHERE qs."userId"=${user.id} AND NOT qs.suspended AND qs."retiredAt" IS NULL AND qs."dueAt" <= ${eodSql} + interval '14 days' ${sqlTextOk(s.skipUnverified)}
+      GROUP BY c.id, c.name, s.code, s."order", c."order" ORDER BY s."order", c."order"`,
   ]);
   const cnt = (f: (r: (typeof bySubjectColor)[number]) => boolean) => bySubjectColor.filter(f).reduce((a, r) => a + Number(r.n), 0);
   const today = cnt((r) => !r.overdue);
@@ -58,19 +66,21 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
       <HowTo items={[
         <>Every question you answer gets a place on the ladder <b>{s.intervals.join(" → ")}</b> days. A clean, quick, sure answer climbs one step. Right but slow, unsure or with a hint stays on the same step. Wrong, skipped or guessed goes back to tomorrow. After the top step it comes back every {s.intervals[s.intervals.length - 1]} days for ever.</>,
         <><b>Due today</b> and <b>Overdue</b> are counted separately. If the backlog is big, <b>Smooth backlog</b> spreads overdue items over the next 5–7 days without going over your daily cap (red first).</>,
-        <>The launcher below starts a session with <b>exactly the number due</b>, or the count you choose, filtered by severity and subject. <b>Pull ahead</b> brings upcoming reviews into today.</>,
+        <>The launcher below starts a session with <b>exactly the number due</b>, or the count you choose, filtered by severity, subject and topic (pick several, or none to mix them all). <b>Pull ahead</b> brings upcoming reviews into today.</>,
         <>In the player: <b>Retire</b> removes a question you have truly mastered; <b>Add to Up-solve</b> keeps a question in the Up-solve tab without changing its revision date; <b>Long method</b> sends it to the speed drill.</>,
         <><b>Daily sweep</b> chains Theory recall → Flashcards → Due PYQs in one go.</>,
       ]} />
       {sp.smoothed && <div className="card border-ok/40 p-3 text-sm text-ok">Spread {sp.smoothed} overdue reviews over today and the next {sp.days} days.</div>}
       {sp.pushed && <div className="card border-ok/40 p-3 text-sm text-ok">{sp.pushed} questions from the Error Notebook are due now.</div>}
 
+      {sp.empty && <div className="card border-warn/40 p-3 text-sm text-warn">No reviews match those choices. Leave Topics empty to mix all topics, or pick a topic from the subject you chose.</div>}
+
       <TextFilter n={unverified} where="due now" />
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card title="Start a revision session">
           <form action="/practice/start" className="space-y-3">
-            <input type="hidden" name="mode" value="revision" />
+            <input type="hidden" name="mode" value="revision" /><input type="hidden" name="back" value="/revision" />
             <div className="grid gap-3 sm:grid-cols-2">
               <label><span className="label">Which reviews</span><select name="scope" defaultValue="due" className="input">
                 <option value="due">All due ({total})</option><option value="today">Due today only ({today})</option><option value="overdue">Overdue only ({overdue})</option><option value="ahead">Pull ahead: next 14 days ({ahead})</option>
@@ -79,6 +89,7 @@ export default async function RevisionPage({ searchParams }: { searchParams: Pro
                 <option value="all">All colours</option><option value="red">Red only ({red})</option><option value="ry">Red + yellow ({ry})</option>
               </select></label>
               <div><span className="label">Subjects</span><MultiSelect name="subject" placeholder="All subjects" options={SUBJECTS.map((c) => ({ value: c, label: SUBJECT_SHORT[c] }))} /></div>
+              <div><span className="label">Topics</span><MultiSelect name="chapter" placeholder="All topics (mixed)" options={topics.map((t) => ({ value: t.id, label: `${t.name} (${t.due} due)`, group: SUBJECT_SHORT[t.code] }))} /><span className="mt-1 block text-xs text-muted">Pick one or more. Empty = all topics mixed.</span></div>
               <label><span className="label">How many</span><CountInput tab="revision" className="input" /><span className="mt-1 block text-xs text-muted">Any number. Empty = exactly the number due.</span></label>
             </div>
             <button className="btn btn-primary"><RotateCcw size={15} /> Start</button>

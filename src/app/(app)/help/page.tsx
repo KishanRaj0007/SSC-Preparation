@@ -8,7 +8,6 @@ type F = [string, string, string?]; // feature, how, link
 
 const MODULES: { title: string; href: string; features: F[] }[] = [
   { title: "Command Centre", href: "/", features: [
-    ["Daily mission with live counters", "Today's work in priority order. Each line shows done/target (e.g. 4/15) and ticks itself off as you work anywhere."],
     ["Revise now · Patterns · Practice · Mock · Resume", "Quick buttons. Resume reopens your last unfinished practice session or a running mock."],
     ["Where you're losing marks", "Only real leaks: negative marks, weak patterns, slow chapters, the most common mistake type."],
     ["Not started / gone cold", "Big chapters you have not begun, and ones untouched for 14+ days."],
@@ -19,7 +18,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "Revision", href: "/revision", features: [
     ["Due today vs overdue", "Shown separately, per subject and severity (red / yellow)."],
-    ["Launcher", "Pick scope (due, today only, overdue only, pull ahead), severity (all, red, red + yellow), subjects and an exact count or all."],
+    ["Launcher", "Pick scope (due, today only, overdue only, pull ahead), severity (all, red, red + yellow), subjects, topics (several at once; none = all mixed) and an exact count or all."],
     ["Smooth backlog", "Spreads overdue reviews over 5–7 days, red first, within your daily cap."],
     ["Pull ahead", "Brings reviews from the next 14 days forward when you have spare time."],
     ["Retire / mastered", "From the practice screen: Retire takes a question out of revision for good (undo any time)."],
@@ -85,6 +84,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Mock analytics", "By type and section (Computer included), negative marks lost, DEST pace.", "/analytics?tab=mocks"],
   ]},
   { title: "Planner", href: "/planner", features: [
+    ["Add today's mission", "Creates today's tasks in priority order, with counters that fill in as you practise."],
     ["Auto-tracking tasks", "Tasks count themselves from your activity (e.g. 12/15 Maths PYQs, or 48/200 for a chapter)."],
     ["Routines + Auto-fill week", "Recurring tasks on chosen weekdays; one click creates the next 7 days."],
     ["Day types", "Revision-only, mock-only or rest days: change the mission and keep your streak."],
@@ -123,7 +123,7 @@ export default async function HelpPage() {
           <li><b>Mastered</b> = 3 clean answers in a row, at one of the top two rungs, colour green.</li>
         </ul>
       </Card>
-      <Card title="How the Daily Mission is built">
+      <Card title="How the Planner builds today&apos;s mission">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>Due revisions (red first, then oldest), up to your daily cap.</li>
           <li>Red mistakes in the Error Notebook (when 5+ are open).</li>

@@ -137,7 +137,7 @@ export async function addToCollection(fd: FormData) {
   revalidatePath(`/questions/${questionId}`);
 }
 
-/** Copies today's Daily Mission items into the planner as tasks (skips ones already there). */
+/** Adds today's mission items to the planner as tasks (skips ones already there). */
 export async function missionToPlan() {
   const u = await requireUser();
   const { dailyMission } = await import("@/lib/insights");

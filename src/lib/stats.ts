@@ -227,7 +227,7 @@ export async function patternStats(userId: string, subject?: string, chapterId?:
   const f1 = subject ? Prisma.sql`AND s.code::text=${subject}` : Prisma.empty;
   const f2 = chapterId ? Prisma.sql`AND p."chapterId"=${chapterId}` : Prisma.empty;
   const rows = await db.$queryRaw<
-    { id: string; slug: string; name: string; code: string; chapter: string | null; parent: string | null; total: bigint; attempted: bigint; green: bigint; mastered: bigint; att: bigint; cor: bigint; due: bigint; theory: bigint }[]
+    { id: string; slug: string; name: string; code: string; chapter: string | null; parent: string | null; total: bigint; attempted: bigint; green: bigint; mastered: bigint; att: bigint; cor: bigint; avg_ms: number | null; due: bigint; theory: bigint }[]
   >`
     SELECT p.id, p.slug, p.name, s.code, c.name chapter, p."parentId" parent,
       count(DISTINCT qp."questionId") total,
@@ -236,6 +236,7 @@ export async function patternStats(userId: string, subject?: string, chapterId?:
       count(DISTINCT qs."questionId") FILTER (WHERE qs.mastered) mastered,
       (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect" IS NOT NULL) att,
       (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect") cor,
+      (SELECT avg(a."timeMs")::float FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect" IS NOT NULL) avg_ms,
       count(DISTINCT qs."questionId") FILTER (WHERE qs."dueAt" <= now()) due,
       (SELECT count(*) FROM "PatternTheory" pt WHERE pt."patternId"=p.id) theory
     FROM "Pattern" p JOIN "Subject" s ON s.id=p."subjectId" LEFT JOIN "Chapter" c ON c.id=p."chapterId"
@@ -251,7 +252,7 @@ export async function patternStats(userId: string, subject?: string, chapterId?:
     const level = masteryLevel(coverage, accuracy, greenShare, att);
     return {
       id: r.id, slug: r.slug, name: r.name, subject: r.code, chapter: r.chapter, parentId: r.parent, total, attempted,
-      green: n(r.green), mastered: n(r.mastered), attempts: att, accuracy, coverage, due: n(r.due), theory: n(r.theory), level,
+      green: n(r.green), mastered: n(r.mastered), attempts: att, accuracy, avgSec: r.avg_ms == null ? null : r.avg_ms / 1000, coverage, due: n(r.due), theory: n(r.theory), level,
     };
   });
 }

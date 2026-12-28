@@ -1,24 +1,21 @@
-import { ArrowRight, Brain, Check, CircleAlert, Clock, Flame, Gauge, Layers, NotebookPen, Play, Repeat, Sparkles, Target, Timer, Zap } from "lucide-react";
+import { CircleAlert, Clock, Flame, Gauge, Layers, Play, Repeat, Target, Timer } from "lucide-react";
 import Link from "next/link";
 import { settingsOf, requireUser, SUBJECTS } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { dailyMission } from "@/lib/insights";
 import { backupStaleness } from "@/lib/backup";
 import { readiness } from "@/lib/readiness";
 import { bankStats, chapterStats, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
-import { Bar, Card, Empty, fmt, HowTo, LinkBtn, MasteryBar, pct, Ring, Stat, SubjectDot, SUBJECT_SHORT } from "@/components/ui";
+import { Bar, Card, fmt, HowTo, LinkBtn, MasteryBar, pct, Ring, Stat, SubjectDot, SUBJECT_SHORT } from "@/components/ui";
 import { plain } from "@/lib/plain";
 
 export const metadata = { title: "Command Centre" };
 
-const KIND_ICON = { revision: Repeat, weak: CircleAlert, pattern: Layers, new: Target, cards: Brain, mock: Timer, speed: Zap, review: CircleAlert, errors: NotebookPen };
-
 export default async function Dashboard() {
   const user = await requireUser();
   const s = settingsOf(user);
-  const [bank, prog, time, mission, leaks, untouched, mistakes, chapters, patterns, mocks, pace, lastSession, openMock] = await Promise.all([
-    bankStats(), userProgress(user.id, s.skipUnverified), studyTime(user.id, s), dailyMission(user), markLeaks(user.id, s.targetSecondsT2),
+  const [bank, prog, time, leaks, untouched, mistakes, chapters, patterns, mocks, pace, lastSession, openMock] = await Promise.all([
+    bankStats(), userProgress(user.id, s.skipUnverified), studyTime(user.id, s), markLeaks(user.id, s.targetSecondsT2),
     untouchedChapters(user.id), recentMistakes(user.id), chapterStats(user.id), patternStats(user.id),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 5 }),
     paceStats(user.id, s.examDate),
@@ -36,8 +33,6 @@ export default async function Dashboard() {
   const hour = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const maxWeek = Math.max(60, ...time.week.map((w) => w.minutes));
-  const missionDone = mission.reduce((a, m) => a + m.done, 0);
-  const missionTarget = mission.reduce((a, m) => a + m.target, 0);
   const t2mocks = mocks.filter((m) => m.kind === "tier2" && m.maxScore);
   const ready = readiness({
     subjects: prog.subjects.map((x) => ({ code: x.code, attempts: x.attempts, correct: x.correct, avgSec: x.avgSec, targetSec: s.targetSecondsT2[x.code as keyof typeof s.targetSecondsT2] ?? 45, coverage: x.unique ? x.attempted / x.unique : 0 })),
@@ -85,7 +80,6 @@ export default async function Dashboard() {
         </div>
       )}
       <HowTo title="How the Command Centre works" items={[
-        <><b>Daily mission</b> lists today&apos;s work in priority order (revisions → red mistakes → speed → weak patterns → recall → patterns → new PYQs by subject quota → mock). Each line shows live progress, e.g. 4/15, and ticks itself off as you work anywhere in the app.</>,
         <><b>Where you&apos;re losing marks</b> shows only real leaks: negative marking, weak patterns, slow chapters, the most common mistake type. Chapters you have not started are listed separately.</>,
         <><b>Run-rate</b>: PYQs left ÷ (days to exam − 30-day revision buffer) gives the number of new PYQs needed per day, next to your 7-day average.</>,
         <><b>ASO readiness*</b> is an estimate from your accuracy, speed, coverage, mocks and consistency, not an official probability. Open it to see each part.</>,
@@ -105,65 +99,36 @@ export default async function Dashboard() {
         <Stat label="This week" value={`${(time.weekMin / 60).toFixed(1)} h`} sub={`${(time.todayMin / 60).toFixed(1)} h today`} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
-        {/* daily mission */}
-        <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={15} className="text-violet" />Daily mission <span className="chip chip-violet">{missionDone}/{missionTarget} done</span></span>}
-          action={<Link href="/planner" className="text-xs text-violet hover:underline">planner →</Link>}>
-          {mission.length === 0 ? (
-            <Empty title="Nothing queued">Import questions in the PDF Library to get your first mission.</Empty>
-          ) : (
-            <ol className="space-y-2">
-              {mission.map((m, i) => {
-                const Icon = KIND_ICON[m.kind];
-                const done = m.target > 0 && m.done >= m.target;
-                return (
-                  <li key={m.key}>
-                    <Link href={m.href} prefetch={false} className={`group flex items-center gap-3 rounded-xl border hairline px-3 py-2.5 transition-colors hover:border-line-2 hover:bg-panel-2 ${done ? "bg-ok/5 opacity-70" : "bg-panel-2/40"}`}>
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${done ? "bg-ok/20 text-ok" : "bg-panel text-violet"}`}>{done ? <Check size={16} /> : <Icon size={16} />}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm font-semibold ${done ? "line-through" : ""}`}><span className="mr-1.5 text-faint">{i + 1}.</span>{m.title}</span>
-                        <span className="block truncate text-xs text-muted">{m.detail}</span>
-                        <Bar value={m.done} max={Math.max(1, m.target)} tone={done ? "green" : "brand"} className="mt-1.5" h={3} />
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">{m.done}/{m.target}</span>
-                      <ArrowRight size={16} className="text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-text" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </Card>
-
-        {/* subject progress */}
-        <Card title="Subject progress" action={<Link href="/analytics" className="text-xs text-violet hover:underline">analytics →</Link>}>
-          <div className="space-y-3.5">
-            {prog.subjects.filter((x) => SUBJECTS.includes(x.code as never)).map((x) => (
-              <div key={x.code}>
-                <div className="mb-1 flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2 font-semibold"><SubjectDot code={x.code} />{SUBJECT_SHORT[x.code]}</span>
-                  <span className="text-xs text-muted tabular-nums">
-                    {fmt(x.attempted)}/{fmt(x.unique)} · {x.accuracy == null ? "—" : pct(x.accuracy)} · {x.avgSec ? `${Math.round(x.avgSec)}s` : "—"}
-                  </span>
-                </div>
-                <MasteryBar red={x.red} yellow={x.yellow} green={x.green} total={Math.max(x.unique, 1)} />
-                {x.unique === 0 && <div className="mt-1 text-[11px] text-warn">No questions imported yet.</div>}
+      {/* subject progress */}
+      <Card title="Subject progress" action={<Link href="/analytics" className="text-xs text-violet hover:underline">analytics →</Link>}>
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <div className="space-y-3.5">
+          {prog.subjects.filter((x) => SUBJECTS.includes(x.code as never)).map((x) => (
+            <div key={x.code}>
+              <div className="mb-1 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-semibold"><SubjectDot code={x.code} />{SUBJECT_SHORT[x.code]}</span>
+                <span className="text-xs text-muted tabular-nums">
+                  {fmt(x.attempted)}/{fmt(x.unique)} · {x.accuracy == null ? "—" : pct(x.accuracy)} · {x.avgSec ? `${Math.round(x.avgSec)}s` : "—"}
+                </span>
+              </div>
+              <MasteryBar red={x.red} yellow={x.yellow} green={x.green} total={Math.max(x.unique, 1)} />
+              {x.unique === 0 && <div className="mt-1 text-[11px] text-warn">No questions imported yet.</div>}
+            </div>
+          ))}
+        </div>
+        <div className="border-t hairline pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <div className="mb-2 flex items-center justify-between text-xs text-muted"><span className="inline-flex items-center gap-1"><Clock size={12} />Study hours · last 7 days</span><span>{(time.weekMin / 60).toFixed(1)} h</span></div>
+          <div className="flex h-16 items-end gap-1.5">
+            {time.week.map((w) => (
+              <div key={w.day} className="flex flex-1 flex-col items-center gap-1">
+                <div className="w-full rounded-t-md brand-bar opacity-90" style={{ height: `${Math.max(3, (w.minutes / maxWeek) * 52)}px` }} title={`${w.day}: ${(w.minutes / 60).toFixed(1)} h`} />
+                <span className="text-[9.5px] text-faint">{new Date(w.day).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "narrow" })}</span>
               </div>
             ))}
           </div>
-          <div className="mt-4 border-t hairline pt-3">
-            <div className="mb-2 flex items-center justify-between text-xs text-muted"><span className="inline-flex items-center gap-1"><Clock size={12} />Study hours · last 7 days</span><span>{(time.weekMin / 60).toFixed(1)} h</span></div>
-            <div className="flex h-16 items-end gap-1.5">
-              {time.week.map((w) => (
-                <div key={w.day} className="flex flex-1 flex-col items-center gap-1">
-                  <div className="w-full rounded-t-md brand-bar opacity-90" style={{ height: `${Math.max(3, (w.minutes / maxWeek) * 52)}px` }} title={`${w.day}: ${(w.minutes / 60).toFixed(1)} h`} />
-                  <span className="text-[9.5px] text-faint">{new Date(w.day).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "narrow" })}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
-      </div>
+        </div>
+        </div>
+      </Card>
 
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-4">
         <Card title="Where you're losing marks">
@@ -233,7 +198,7 @@ export default async function Dashboard() {
       </div>
 
       {/* data integrity */}
-      <Card title="Question-bank integrity" action={<span className="text-xs text-muted">Unresolved and keyless questions are never served in practice, revision or the mission.</span>}>
+      <Card title="Question-bank integrity" action={<span className="text-xs text-muted">Unresolved and keyless questions are never served in practice or revision.</span>}>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
           <Link href="/practice?verification=verified#questions"><Stat label="With answer key" value={fmt(bank.answered)} sub={pct(bank.total ? bank.answered / bank.total : 0)} /></Link>
           <Link href="/practice?verification=verified#questions"><Stat label="Key confirmed" value={fmt(bank.answerConfirmed)} sub="verified status" tone="green" /></Link>
