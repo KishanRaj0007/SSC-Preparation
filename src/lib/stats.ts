@@ -147,6 +147,25 @@ export async function paceStats(userId: string, examDate: string | undefined, bu
   return { left, daysLeft, usableDays: usable, required, avg7: avg, today, todayAgain, status, bufferDays };
 }
 
+/** New questions tried per study day (first attempts, unsolved ones included, like `paceStats`): the average since the
+ *  first day of practice, days off and today included, and the last 7 days ending today. */
+export async function dailySolved(userId: string) {
+  const start = startOfToday().getTime();
+  const [all, recent] = await Promise.all([
+    db.attempt.aggregate({ where: { userId, attemptNo: 1 }, _count: true, _min: { createdAt: true } }),
+    db.attempt.findMany({ where: { userId, createdAt: { gte: new Date(start - 6 * 864e5) } }, select: { createdAt: true, attemptNo: true } }),
+  ]);
+  const first = all._min.createdAt ? studyDate(all._min.createdAt) : null;
+  const days = first ? Math.round((Date.parse(studyDate()) - Date.parse(first)) / 864e5) + 1 : 0;
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = studyDate(start - (6 - i) * 864e5);
+    const mine = recent.filter((r) => studyDate(r.createdAt) === day);
+    const fresh = mine.filter((r) => r.attemptNo === 1).length;
+    return { day, fresh, again: mine.length - fresh };
+  });
+  return { total: all._count, first, days, avg: days ? all._count / days : 0, week, weekTotal: week.reduce((a, w) => a + w.fresh, 0) };
+}
+
 /**
  * Where marks are actually leaking (no "untouched chapter" items here):
  * negative marking, high-error patterns, slow-but-accurate chapters and the dominant mistake type.

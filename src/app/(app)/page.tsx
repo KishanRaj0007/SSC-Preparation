@@ -6,9 +6,9 @@ import { db } from "@/lib/db";
 import { backupStaleness } from "@/lib/backup";
 import { sessionCounts } from "@/lib/practice-progress";
 import { readiness } from "@/lib/readiness";
-import { bankStats, chapterStats, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
+import { bankStats, chapterStats, dailySolved, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
 import { Bar, Card, fmt, HowTo, LinkBtn, pct, Ring, Stat, SubjectDot } from "@/components/ui";
-import { StudyTile, SubjectTile } from "@/components/subject-progress";
+import { DailySolved, StudyTile, SubjectTile } from "@/components/subject-progress";
 import { plain } from "@/lib/plain";
 
 export const metadata = { title: "Command Centre" };
@@ -16,11 +16,11 @@ export const metadata = { title: "Command Centre" };
 export default async function Dashboard() {
   const user = await requireUser();
   const s = settingsOf(user);
-  const [bank, prog, time, leaks, untouched, mistakes, chapters, patterns, mocks, pace, lastSession, openMock] = await Promise.all([
+  const [bank, prog, time, leaks, untouched, mistakes, chapters, patterns, mocks, pace, daily, lastSession, openMock] = await Promise.all([
     bankStats(), userProgress(user.id, s.skipUnverified), studyTime(user.id, s), markLeaks(user.id, s.targetSecondsT2),
     untouchedChapters(user.id), recentMistakes(user.id), chapterStats(user.id), patternStats(user.id),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 5 }),
-    paceStats(user.id, s.examDate),
+    paceStats(user.id, s.examDate), dailySolved(user.id),
     db.practiceSession.findFirst({ where: { userId: user.id }, orderBy: { startedAt: "desc" } }),
     db.mockAttempt.findFirst({ where: { userId: user.id, submittedAt: null, deadlineAt: { gt: new Date(Date.now() - 60_000) } }, orderBy: { startedAt: "desc" } }),
   ]);
@@ -100,6 +100,8 @@ export default async function Dashboard() {
         <Stat label="Streak" value={<span className="inline-flex items-center gap-1"><Flame size={18} className="text-crimson" />{time.streak}</span>} sub={`best ${time.best} days`} />
         <Stat label="This week" value={`${(time.weekMin / 60).toFixed(1)} h`} sub={`${(time.todayMin / 60).toFixed(1)} h today`} />
       </div>
+
+      <DailySolved d={daily} needed={pace.required} />
 
       {/* subject progress */}
       <Card title={<span className="text-base">Subject progress</span>} action={<Link href="/analytics" className="text-sm text-violet hover:underline">analytics →</Link>}>
