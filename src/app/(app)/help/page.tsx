@@ -46,7 +46,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "Patterns", href: "/patterns", features: [
     ["Total attempts", "Every answer given on the pattern's questions, re-attempts included."],
-    ["Practise a pattern", "Choose the count and which questions: not attempted yet, all (re-attempt), wrong last time, red, or open mistakes."],
+    ["Practise a pattern", "Choose the count and which questions: not attempted yet, solved ones to re-attempt, all, wrong last time, red, or open mistakes."],
   ]},
   { title: "Pattern Coverage", href: "/coverage", features: [
     ["Five subjects", "Every PYQ of Maths, Reasoning, English, GA and Computer sits in one detailed sub-pattern. Each row shows unique Tier-I, Tier-II and total PYQs, the latest year, how many you have attempted and your accuracy."],

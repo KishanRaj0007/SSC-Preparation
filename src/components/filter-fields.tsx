@@ -4,7 +4,7 @@ import { MultiSelect } from "./multi-select";
 import { SUBJECT_SHORT } from "./ui";
 
 export const STATUS_OPTIONS: [string, string][] = [
-  ["", "Any status"], ["unattempted", "Unattempted"], ["attempted", "Attempted"], ["incorrect", "Last attempt wrong"],
+  ["", "Any status"], ["unattempted", "Unattempted"], ["attempted", "Attempted"], ["solved", "Solved (last attempt correct)"], ["incorrect", "Last attempt wrong"],
   ["red", "Red (weak)"], ["yellow", "Yellow"], ["green", "Green"], ["guessed", "Guessed before"], ["slow", "Too slow"],
   ["bookmarked", "Bookmarked"], ["due", "Due today"], ["overdue", "Overdue"], ["mastered", "Mastered"], ["unmastered", "Not mastered"],
   ["errors", "Open in Error Notebook"], ["inbank", "Marked Up-solve"],

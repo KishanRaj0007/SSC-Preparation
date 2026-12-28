@@ -5,15 +5,18 @@ import { Md } from "@/components/markdown";
 import { CountInput } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, PageHeader, SUBJECT_SHORT, pct } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireUser, settingsOf } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { buildWhere, usableWhere } from "@/lib/questions";
 import { patternStats } from "@/lib/stats";
 import { plain } from "@/lib/plain";
 import { unverifiedByPattern } from "@/lib/text-status";
 
 export const metadata = { title: "Pattern" };
 
-export default async function PatternPage({ params }: { params: Promise<{ slug: string }> }) {
+const WHICH = [["unattempted", "Not attempted yet"], ["solved", "Solved: re-attempt"], ["", "All (re-attempt included)"], ["incorrect", "Last attempt wrong or unsolved"], ["red", "Red only"], ["errors", "Open in Error Notebook"]] as const;
+
+export default async function PatternPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ empty?: string }> }) {
   const user = await requireUser();
   const { slug } = await params;
   const p = await db.pattern.findFirst({
@@ -26,6 +29,11 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
   });
   if (!p) notFound();
   const stat = (await patternStats(user.id, p.subject.code, p.chapterId ?? undefined)).find((x) => x.id === p.id);
+  const { empty } = await searchParams;
+  const skipUnverified = settingsOf(user).skipUnverified;
+  // the same rules the practice set uses, so each number is what "Practise" can serve
+  const counts = await Promise.all(WHICH.map(async ([status]) =>
+    db.question.count({ where: { AND: [await buildWhere(user.id, { patternIds: [p.id], status: status || undefined, skipUnverified }), usableWhere(false)] } })));
   const [years, sample] = await Promise.all([
     db.$queryRaw<{ y: number; n: bigint }[]>`SELECT q."examYear" y, count(*) n FROM "QuestionPattern" qp JOIN "Question" q ON q.id=qp."questionId" WHERE qp."patternId"=${p.id} AND q."examYear" IS NOT NULL GROUP BY 1 ORDER BY 1`,
     db.question.findMany({ where: { patterns: { some: { patternId: p.id } }, duplicateOfId: null }, take: 8, orderBy: { examYear: "desc" }, select: { id: true, code: true, text: true, examRaw: true } }),
@@ -37,14 +45,15 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
       <PageHeader kicker={`${SUBJECT_SHORT[p.subject.code]} · ${p.chapter?.name ?? "General"}${p.parent ? ` · variation of ${p.parent.name}` : ""}`} title={p.name} subtitle={p.description}
         actions={
           <form action="/practice/start" className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="mode" value="pattern" /><input type="hidden" name="pattern" value={p.id} />
+            <input type="hidden" name="mode" value="pattern" /><input type="hidden" name="pattern" value={p.id} /><input type="hidden" name="back" value={`/patterns/${p.slug}`} />
             <select name="status" defaultValue={stat && stat.attempted >= stat.total ? "" : "unattempted"} className="input !w-auto !py-1.5 text-sm" aria-label="Which questions">
-              <option value="unattempted">Not attempted yet</option><option value="">All (re-attempt included)</option><option value="incorrect">Last attempt wrong</option><option value="red">Red only</option><option value="errors">Open in Error Notebook</option>
+              {WHICH.map(([v, l], i) => <option key={v} value={v}>{l} ({counts[i]})</option>)}
             </select>
             <label className="flex items-center gap-2 text-sm">Questions <CountInput tab="pattern" def={20} /></label>
             <select name="sort" defaultValue="random" className="input !w-auto !py-1.5 text-sm" aria-label="Order"><option value="random">Random</option><option value="newest">Newest first</option><option value="sequential">Book order</option></select>
             <button className="btn btn-primary"><Play className="h-4 w-4" /> Practise</button>
           </form>} />
+      {empty && <div className="card border-warn/40 p-3 text-sm text-warn">No more questions of that kind in this pattern. Pick another choice from the list.</div>}
       <TextFilter n={bad} where="in this pattern" />
       {stat && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

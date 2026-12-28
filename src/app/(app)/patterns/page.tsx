@@ -19,7 +19,7 @@ export default async function PatternsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader kicker="Pattern intelligence" title="Patterns" actions={<Link href="/coverage" className="btn btn-ghost">Coverage by sub-pattern</Link>}
         subtitle="A pattern is a recognisable question type with one solving approach. Mastery here is about the pattern; it never marks any question as completed." />
-      <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included. Avg time is the average time you took per answer; questions you left unsolved are not in it.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
+      <HowTo items={["Open a pattern to read its approach, shortcuts and traps, then practise it: choose how many questions and which ones (not attempted yet, solved ones to re-attempt, all including re-attempts, wrong last time, red, or open mistakes).", "Attempts counts every answer you have given on the pattern's questions, re-attempts included. Avg time is the average time you took per answer; questions you left unsolved are not in it.", "Weak patterns also show up in the Error Notebook's Pattern clusters and in Analytics."]} />
       <TextFilter />
       <div className="flex flex-wrap gap-2">
         <Link href="/patterns" className={`chip ${!subject ? "chip-violet" : ""}`}>All</Link>

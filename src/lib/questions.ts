@@ -12,7 +12,7 @@ export type QFilter = {
   patternId?: string;
   patternIds?: string[];
   status?:
-    | "unattempted" | "attempted" | "incorrect" | "red" | "yellow" | "green" | "guessed" | "slow"
+    | "unattempted" | "attempted" | "solved" | "incorrect" | "red" | "yellow" | "green" | "guessed" | "slow"
     | "bookmarked" | "due" | "overdue" | "mastered" | "unmastered" | "errors" | "inbank";
   difficulty?: number;
   year?: number;
@@ -143,6 +143,7 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   switch (f.status) {
     case "unattempted": AND.push({ states: { none: { userId, attempts: { gt: 0 } } } }); break;
     case "attempted": AND.push(st({ attempts: { gt: 0 } })); break;
+    case "solved": AND.push(st({ attempts: { gt: 0 }, lastCorrect: true })); break;
     case "incorrect": AND.push(st({ lastCorrect: false })); break;
     case "red": case "yellow": case "green": AND.push(st({ color: f.status })); break;
     case "guessed": AND.push(st({ guessedCount: { gt: 0 } })); break;
