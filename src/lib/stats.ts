@@ -130,18 +130,21 @@ export async function todayProgress(userId: string) {
   };
 }
 
-/** Run-rate: unattempted answerable PYQs ÷ days left (keeping a buffer for revision), versus the 7-day average. */
+/** Run-rate: unattempted answerable PYQs ÷ days left (keeping a buffer for revision), versus the 7-day average.
+ *  `today` counts new questions like `avg7` does (first attempts, unsolved ones included), so it compares with `required`. */
 export async function paceStats(userId: string, examDate: string | undefined, bufferDays = 30) {
-  const [left, avg7] = await Promise.all([
+  const [left, avg7, today, todayAgain] = await Promise.all([
     db.question.count({ where: { duplicateOfId: null, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, states: { none: { userId, attempts: { gt: 0 } } } } }),
     db.attempt.count({ where: { userId, attemptNo: 1, createdAt: { gte: new Date(startOfToday().getTime() - 7 * 864e5), lt: startOfToday() } } }),
+    db.attempt.count({ where: { userId, attemptNo: 1, createdAt: { gte: startOfToday() } } }),
+    db.attempt.count({ where: { userId, attemptNo: { gt: 1 }, createdAt: { gte: startOfToday() } } }),
   ]);
   const daysLeft = examDate ? Math.ceil((new Date(examDate).getTime() - Date.now()) / 864e5) : null;
   const usable = daysLeft != null ? Math.max(1, daysLeft - bufferDays) : null;
   const required = usable ? Math.ceil(left / usable) : null;
   const avg = Math.round(avg7 / 7);
   const status = required == null ? null : avg >= required * 1.1 ? "Ahead" : avg >= required * 0.9 ? "On track" : "Behind";
-  return { left, daysLeft, usableDays: usable, required, avg7: avg, status, bufferDays };
+  return { left, daysLeft, usableDays: usable, required, avg7: avg, today, todayAgain, status, bufferDays };
 }
 
 /**

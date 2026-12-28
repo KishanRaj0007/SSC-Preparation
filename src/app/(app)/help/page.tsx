@@ -12,6 +12,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Where you're losing marks", "Only real leaks: negative marks, weak patterns, slow chapters, the most common mistake type."],
     ["Not started / gone cold", "Big chapters you have not begun, and ones untouched for 14+ days."],
     ["Recent mistakes", "Open Error Notebook entries with Re-attempt, Review and Tag reason buttons."],
+    ["Attempted today", "New questions you tried today (unsolved ones included), to compare with Needed / day. Questions you did again are shown as \"+n again\". Turns green when you reach the target."],
     ["Needed / day", "Unattempted answerable PYQs ÷ (days to exam − 30-day buffer), next to your 7-day average → Ahead / On track / Behind."],
     ["ASO readiness*", "An estimate from your accuracy, speed, coverage, mocks and consistency. Open it (Profile) to see each part.", "/profile#readiness"],
     ["Integrity tiles", "Missing solution / Needs review / Unresolved open the matching verification queue. Unresolved and keyless questions are never served."],

@@ -81,7 +81,7 @@ export default async function Dashboard() {
       )}
       <HowTo title="How the Command Centre works" items={[
         <><b>Where you&apos;re losing marks</b> shows only real leaks: negative marking, weak patterns, slow chapters, the most common mistake type. Chapters you have not started are listed separately.</>,
-        <><b>Run-rate</b>: PYQs left ÷ (days to exam − 30-day revision buffer) gives the number of new PYQs needed per day, next to your 7-day average.</>,
+        <><b>Run-rate</b>: PYQs left ÷ (days to exam − 30-day revision buffer) gives the number of new PYQs needed per day, next to your 7-day average. <b>Attempted today</b> counts the new PYQs you have tried today, so compare it with Needed / day; questions you did again are shown separately as &ldquo;again&rdquo;.</>,
         <><b>ASO readiness*</b> is an estimate from your accuracy, speed, coverage, mocks and consistency, not an official probability. Open it to see each part.</>,
       ]} />
 
@@ -89,8 +89,8 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
         <Stat label="Unique PYQs" value={fmt(bank.unique)} sub={`${fmt(bank.total)} imported`} />
         <Stat label="Attempted" value={fmt(attempted)} sub={`${fmt(bank.unique - attempted)} untouched`} />
-        <Stat label="Attempts" value={fmt(attempts)} sub={attempts ? `${pct(correct / attempts)} correct` : "none yet"} />
         <Stat label="Due today" value={fmt(prog.dueToday)} tone={prog.dueToday ? "violet" : undefined} sub={prog.overdue ? `${prog.overdue} overdue` : "none overdue"} />
+        <Stat label="Attempted today" value={fmt(pace.today)} tone={pace.required != null && pace.today >= pace.required ? "green" : undefined} sub={pace.todayAgain ? `new · +${pace.todayAgain} again` : "new questions"} />
         <Stat label="Needed / day" value={pace.required != null ? fmt(pace.required) : "—"} tone={pace.status === "Behind" ? "red" : pace.status === "Ahead" ? "green" : undefined}
           sub={pace.required != null ? <>7-day avg {pace.avg7} · <b>{pace.status}</b></> : <Link href="/settings" className="text-violet">set exam date</Link>} />
         <Stat label="Patterns" value={fmt(bank.patterns)} sub={`${masteredPatterns} mastered`} />
