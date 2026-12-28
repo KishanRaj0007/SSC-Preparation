@@ -35,7 +35,7 @@ export async function buildBackup(user: { id: string; email: string; name: strin
 export const backupJson = (b: unknown) => JSON.stringify(b);
 export const backupName = () => `ssc-backup-${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace(/[T:]/g, "-")}.json`;
 
-/** Remembers when the last JSON backup was taken (drives the "stale backup" warning). */
+/** Remembers when the last JSON backup was taken (one input of the "stale backup" warning). */
 export async function markBackedUp(user: { id: string; settings: unknown }, target: "download" | "drive", bytes: number, fileName: string, ok = true, message?: string) {
   await db.backupRun.create({ data: { userId: user.id, target, kind: "json", ok, bytes, fileName, message } });
   if (!ok) return;
@@ -44,12 +44,17 @@ export async function markBackedUp(user: { id: string; settings: unknown }, targ
   await db.user.update({ where: { id: user.id }, data: { settings: { ...((fresh?.settings ?? {}) as object), lastJsonBackupAt: new Date().toISOString(), lastJsonBackupAttempts: attempts } } });
 }
 
-/** Is the last backup too old (days) or too far behind (attempts since)? */
-export async function backupStaleness(user: { id: string }, s: { lastJsonBackupAt?: string; lastJsonBackupAttempts?: number; backup: { staleDays: number; staleAttempts: number } }) {
-  const attempts = await db.attempt.count({ where: { userId: user.id } });
-  const last = s.lastJsonBackupAt ? new Date(s.lastJsonBackupAt) : null;
+/** Is the last backup too old (days) or too far behind (attempts since)? Any successful backup counts: the Drive
+ *  database dump (it holds all progress) or the JSON backup, uploaded or downloaded. */
+export async function backupStaleness(user: { id: string }, s: { lastJsonBackupAt?: string; backup: { staleDays: number; staleAttempts: number } }) {
+  const run = await db.backupRun.findFirst({ where: { userId: user.id, ok: true }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const json = s.lastJsonBackupAt ? new Date(s.lastJsonBackupAt) : null;
+  const last = run && (!json || run.createdAt > json) ? run.createdAt : json;
+  const [attempts, since] = await Promise.all([
+    db.attempt.count({ where: { userId: user.id } }),
+    db.attempt.count({ where: { userId: user.id, ...(last ? { createdAt: { gt: last } } : {}) } }),
+  ]);
   const days = last ? Math.floor((Date.now() - last.getTime()) / 864e5) : null;
-  const since = attempts - (s.lastJsonBackupAttempts ?? 0);
   const stale = attempts > 0 && (!last || (days ?? 0) >= s.backup.staleDays || since >= s.backup.staleAttempts);
   return { stale, last, days, since, attempts };
 }

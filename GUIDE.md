@@ -86,6 +86,7 @@ as soon as the PC is on again. It uploads `ssc-YYYYMMDD-HHMM.dump` straight to G
 only the **newest** one there and saves nothing on this PC. If the upload fails, the previous backup stays in Drive and
 *Settings → Backup* shows why. (With Drive database backup switched off, it saves to `backups\`, newest 14.) If the
 database isn't running, the task starts it for the backup and stops it again.
+It runs without a window (`scripts\db-hidden.vbs`), so there is nothing to close by accident.
 
 * A `.dump` holds the **whole database**: the question bank and all your progress (attempts, revision schedule,
   mocks, errors, notes, flashcards, planner, settings, account). It does **not** hold the picture files in

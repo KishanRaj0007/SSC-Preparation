@@ -136,9 +136,10 @@ switch ($Action) {
   }
 
   "schedule" {
-    $arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" backup -Keep $Keep"
+    # db-hidden.vbs runs this script without any window, so closing one cannot stop the backup half-way.
+    $arg = "//B //Nologo `"$(Join-Path $PSScriptRoot 'db-hidden.vbs')`" backup -Keep $Keep"
     if ($CopyTo) { $arg += " -CopyTo `"$CopyTo`"" }
-    $taskAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg -WorkingDirectory $root
+    $taskAction = New-ScheduledTaskAction -Execute "wscript.exe" -Argument $arg -WorkingDirectory $root
     $trigger = New-ScheduledTaskTrigger -Daily -At $At
     # StartWhenAvailable: if the PC was off at that time, run as soon as it is on again.
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
