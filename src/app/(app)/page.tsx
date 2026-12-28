@@ -89,7 +89,7 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
         <Stat label="Unique PYQs" value={fmt(bank.unique)} sub={`${fmt(bank.total)} imported`} />
         <Stat label="Attempted" value={fmt(attempted)} sub={`${fmt(bank.unique - attempted)} untouched`} />
-        <Stat label="Due today" value={fmt(prog.dueToday)} tone={prog.dueToday ? "violet" : undefined} sub={prog.overdue ? `${prog.overdue} overdue` : "none overdue"} />
+        <Stat label="Revision due today" value={fmt(prog.dueToday)} tone={prog.dueToday ? "violet" : undefined} sub={prog.overdue ? `${prog.overdue} overdue` : "none overdue"} />
         <Stat label="Attempted today" value={fmt(pace.today)} tone={pace.required != null && pace.today >= pace.required ? "green" : undefined} sub={pace.todayAgain ? `new · +${pace.todayAgain} again` : "new questions"} />
         <Stat label="Needed / day" value={pace.required != null ? fmt(pace.required) : "—"} tone={pace.status === "Behind" ? "red" : pace.status === "Ahead" ? "green" : undefined}
           sub={pace.required != null ? <>7-day avg {pace.avg7} · <b>{pace.status}</b></> : <Link href="/settings" className="text-violet">set exam date</Link>} />
