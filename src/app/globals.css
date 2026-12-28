@@ -439,3 +439,21 @@ body {
   .printable * { color: #000 !important; border-color: #bbb !important; }
   .break-inside-avoid { break-inside: avoid; }
 }
+
+/* ───────── Goal Tracker: bright green for done, red for still open ───────── */
+.goal-fill { background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.8s ease; }
+.goal-tick-on { background: #22c55e; border-color: #22c55e; color: #052e13; animation: goal-pop 0.45s ease-out; }
+.goal-btn { background: #16a34a; color: #fff; }
+.goal-btn:hover { background: #15803d; }
+.goal-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.goal-confetti i { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; opacity: 0; animation: goal-fall 2.6s ease-in 1 both; }
+@keyframes goal-pop { 0% { transform: scale(0.3); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes goal-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(640px) rotate(620deg); } }
+@media (prefers-reduced-motion: reduce) { .goal-confetti { display: none; } .goal-tick-on, .goal-fill { animation: none; transition: none; } }
+
+/* Coloured quick buttons beside every practice question */
+.btn-retire { background: #b45309; color: #fff; }
+.btn-retire:hover { background: #92400e; }
+.btn-upsolve { background: #0369a1; color: #fff; }
+.btn-upsolve:hover { background: #075985; }
+.btn-retire[aria-pressed="true"], .btn-upsolve[aria-pressed="true"] { background: #15803d; }

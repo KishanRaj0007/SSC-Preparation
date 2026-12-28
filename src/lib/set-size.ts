@@ -14,4 +14,4 @@ export const countFor = (s: { counts?: Record<string, number | null> }, tab: str
   const v = s.counts?.[tab];
   return v === undefined ? def : v;
 };
-export const COUNT_TABS = ["practice", "revision", "weak", "speed", "mixed", "papers", "pattern", "coverage", "errors", "bookmarks", "collections", "upsolve"];
+export const COUNT_TABS = ["practice", "revision", "weak", "speed", "mixed", "papers", "pattern", "coverage", "errors", "bookmarks", "collections", "upsolve", "bonus", "goal"];

@@ -8,12 +8,12 @@ type F = [string, string, string?]; // feature, how, link
 
 const MODULES: { title: string; href: string; features: F[] }[] = [
   { title: "Command Centre", href: "/", features: [
-    ["Revise now · Patterns · Practice · Mock · Resume", "Quick buttons. Resume reopens your last unfinished practice session or a running mock."],
+    ["Revise now · Goal Tracker · Practice · Mock · Resume", "Quick buttons. Resume reopens your last unfinished practice session or a running mock."],
     ["Where you're losing marks", "Only real leaks: negative marks, weak patterns, slow chapters, the most common mistake type."],
     ["Not started / gone cold", "Big chapters you have not begun, and ones untouched for 14+ days."],
     ["Recent mistakes", "Open Error Notebook entries with Re-attempt, Review and Tag reason buttons."],
-    ["Attempted today", "New questions you tried today (unsolved ones included), to compare with Needed / day. Questions you did again are shown as \"+n again\". Turns green when you reach the target."],
-    ["Needed / day", "Unattempted answerable PYQs ÷ (days to exam − 30-day buffer), next to your 7-day average → Ahead / On track / Behind."],
+    ["Attempted today (except GS)", "New 2018 to 2026 problems you did today in Maths, Reasoning and English, with GS and problems done again beside it. Turns green when you reach Needed / day."],
+    ["Needed / day (except GS)", "Problems left from 2018 to 2026, except GS ÷ days left before the revision time. Worked out again every day; the GS number is beside it."],
     ["ASO readiness*", "An estimate from your accuracy, speed, coverage, mocks and consistency. Open it (Profile) to see each part.", "/profile#readiness"],
     ["Integrity tiles", "Missing solution / Needs review / Unresolved open the matching verification queue. Unresolved and keyless questions are never served."],
   ]},
@@ -34,8 +34,19 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["Hard cap & silent timer", "Hard cap auto-submits at the target time; silent timer hides the clock (time is still recorded)."],
     ["Hide unverified questions", "One switch, shown in every tab that serves questions and on the practice screen itself (there it also works on the set you are solving). On: questions whose text or options still need checking are left out of practice, revision, papers, mocks and error drills. Verification → Unverified by chapter shows how many each chapter has.", "/review?tab=chapters"],
     ["After a miss", "Test me on 2 similar PYQs (same pattern, else same chapter), Error Notebook panel with fix and trap notes."],
-    ["Flags", "Bookmark with a reason, Solved via long method (keeps it in the speed queue), Retire, Add to Up-solve (press again to undo), Make flashcard."],
+    ["Flags", "Retire and Add to Up-solve are the coloured buttons beside every question, before and after answering (press again to undo). Below the solution: Bookmark with a reason, Solved via long method, Make flashcard."],
     ["Sessions", "Resume or delete a session, or clear finished ones; attempts and progress are kept."],
+  ]},
+  { title: "Goal Tracker", href: "/goal", features: [
+    ["What counts", "CGL problems from 2018 to 2026 in Maths, Reasoning, English and GS. Older ones are in Bonus Problems and never change these numbers."],
+    ["Chapters", "Open a subject: chapters asked most in CGL since 2022 come first. Each has a battery, problems done and left, accuracy, average time and a Start button. The first unfinished one says Do this now."],
+    ["Completed", "When no problem is left, the chapter turns green, is struck through and stays in its place."],
+    ["Patterns", "Under each chapter. Open one for its approach, shortcuts, traps and practice filters: new, bonus, solved ones to re-attempt, wrong last time, red or open mistakes."],
+    ["Ideal pace", "A weekly and monthly target for each subject, and the chapters to finish by each month end. It follows what you really solve."],
+  ]},
+  { title: "Bonus Problems", href: "/bonus", features: [
+    ["What is here", "Problems from before 2018: 2016 and 2017 for every subject, and for GS also older ones and those without a year."],
+    ["Practise or browse", "The Practice filters and any number of questions, newest exams first."],
   ]},
   { title: "Up-solve Problems", href: "/upsolve", features: [
     ["Your own list", "Every problem you marked with Add to Up-solve on the practice screen. Marking or removing one never changes its revision date."],
@@ -44,10 +55,6 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "CGL Papers", href: "/papers", features: [
     ["Per shift", "Status, your practice score per section, hide completed, Untimed practice or Timed simulation (recorded in Mock History)."],
-  ]},
-  { title: "Patterns", href: "/patterns", features: [
-    ["Total attempts", "Every answer given on the pattern's questions, re-attempts included."],
-    ["Practise a pattern", "Choose the count and which questions: not attempted yet, solved ones to re-attempt, all, wrong last time, red, or open mistakes."],
   ]},
   { title: "Pattern Coverage", href: "/coverage", features: [
     ["Five subjects", "Every PYQ of Maths, Reasoning, English, GA and Computer sits in one detailed sub-pattern. Each row shows unique Tier-I, Tier-II and total PYQs, the latest year, how many you have attempted and your accuracy."],

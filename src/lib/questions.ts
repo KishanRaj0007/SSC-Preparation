@@ -1,6 +1,8 @@
 import "server-only";
 import { Prisma, SubjectCode, VStatus } from "@prisma/client";
 import { db } from "./db";
+import { GOAL_FROM } from "./goal";
+import { BONUS, goalChapterIds } from "./goal-bank";
 import { TEXT_UNVERIFIED, textOk } from "./text-status";
 
 export type QFilter = {
@@ -31,6 +33,9 @@ export type QFilter = {
   errorSeverity?: string[];
   excludeIds?: string[];
   upsolve?: boolean; // only the problems the user marked "Up-solve"
+  bonus?: boolean; // only bonus problems (older than the Goal Tracker's years) that are still open
+  goal?: boolean; // only the Goal Tracker's years
+  goalChapter?: string; // a chapter as the Goal Tracker counts it
   maxRevised?: number; // with upsolve: revised at most this many times
   skipUnverified?: boolean; // the user's setting; ignored when the verification filter asks for such questions
 };
@@ -59,7 +64,7 @@ export function parseFilter(sp: SP): QFilter {
     chapterId: chapterIds.length === 1 ? chapterIds[0] : undefined, chapterIds: chapterIds.length ? chapterIds : undefined,
     topicId: g("topic"),
     patternId: patternIds.length === 1 ? patternIds[0] : undefined, patternIds: patternIds.length ? patternIds : undefined,
-    status: g("status") as QFilter["status"],
+    status: g("status") === "bonus" ? undefined : (g("status") as QFilter["status"]),
     difficulty: g("difficulty") ? Number(g("difficulty")) : undefined,
     year: years.length === 1 ? years[0] : undefined, years: years.length ? years : undefined,
     yearFrom: g("yearFrom") ? Number(g("yearFrom")) : undefined,
@@ -75,6 +80,9 @@ export function parseFilter(sp: SP): QFilter {
     errorCategory: g("ecat"),
     errorSeverity: all("esev").length ? all("esev") : undefined,
     upsolve: g("upsolve") === "1",
+    bonus: g("bonus") === "1" || g("status") === "bonus",
+    goal: g("goal") === "1",
+    goalChapter: g("track"),
     maxRevised: /^\d+$/.test(g("maxrev") ?? "") ? Number(g("maxrev")) : undefined,
   };
 }
@@ -140,8 +148,12 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   const st = (w: Prisma.QuestionStateWhereInput) => ({ states: { some: { userId, ...w } } });
   // revised = solved again after the first time, so "at most n times" is n + 1 attempts
   if (f.upsolve) AND.push(st({ inBank: true, ...(f.maxRevised != null ? { attempts: { lte: f.maxRevised + 1 } } : {}) }));
-  switch (f.status) {
-    case "unattempted": AND.push({ states: { none: { userId, attempts: { gt: 0 } } } }); break;
+  if (f.bonus) AND.push(BONUS);
+  // only new problems follow the goal's years: a re-attempt can be any problem you have done
+  else if (f.goal && (!f.status || f.status === "unattempted")) AND.push({ examYear: { gte: GOAL_FROM } });
+  if (f.goalChapter) AND.push({ id: { in: await goalChapterIds(f.goalChapter) } });
+  switch (f.bonus ? "unattempted" : f.status) {
+    case "unattempted": AND.push({ states: { none: { userId, OR: [{ attempts: { gt: 0 } }, { retiredAt: { not: null } }] } } }); break;
     case "attempted": AND.push(st({ attempts: { gt: 0 } })); break;
     case "solved": AND.push(st({ attempts: { gt: 0 }, lastCorrect: true })); break;
     case "incorrect": AND.push(st({ lastCorrect: false })); break;

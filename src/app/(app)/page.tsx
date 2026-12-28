@@ -1,36 +1,41 @@
-import { CircleAlert, Flame, Gauge, Layers, Play, Repeat, Target, Timer } from "lucide-react";
+import { CircleAlert, Flame, Goal, Gauge, Play, Repeat, Target, Timer } from "lucide-react";
 import Link from "next/link";
-import { settingsOf, requireUser, SUBJECTS } from "@/lib/auth";
+import { settingsOf, requireUser } from "@/lib/auth";
 import { ERROR_LABEL } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { backupStaleness } from "@/lib/backup";
 import { sessionCounts } from "@/lib/practice-progress";
+import { addDays, GOAL_FROM } from "@/lib/goal";
+import { goalOverview } from "@/lib/goal-data";
 import { readiness } from "@/lib/readiness";
-import { bankStats, chapterStats, dailySolved, markLeaks, paceStats, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
-import { Bar, Card, fmt, HowTo, LinkBtn, pct, Ring, Stat, SubjectDot } from "@/components/ui";
+import { bankStats, chapterStats, markLeaks, patternStats, recentMistakes, studyTime, untouchedChapters, userProgress } from "@/lib/stats";
+import { Bar, Card, fmt, HowTo, LinkBtn, pct, Ring, Stat, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
+import { Battery, share, shortDay } from "@/components/goal";
 import { DailySolved, StudyTile, SubjectTile } from "@/components/subject-progress";
 import { plain } from "@/lib/plain";
+import { startOfToday } from "@/lib/questions";
 
 export const metadata = { title: "Command Centre" };
 
 export default async function Dashboard() {
   const user = await requireUser();
   const s = settingsOf(user);
-  const [bank, prog, time, leaks, untouched, mistakes, chapters, patterns, mocks, pace, daily, lastSession, openMock] = await Promise.all([
+  const [bank, prog, time, leaks, untouched, mistakes, chapters, patterns, mocks, goal, again, lastSession, openMock] = await Promise.all([
     bankStats(), userProgress(user.id, s.skipUnverified), studyTime(user.id, s), markLeaks(user.id, s.targetSecondsT2),
     untouchedChapters(user.id), recentMistakes(user.id), chapterStats(user.id), patternStats(user.id),
     db.mockAttempt.findMany({ where: { userId: user.id, submittedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 5 }),
-    paceStats(user.id, s.examDate), dailySolved(user.id),
+    goalOverview(user.id, s), db.attempt.count({ where: { userId: user.id, attemptNo: { gt: 1 }, createdAt: { gte: startOfToday() } } }),
     db.practiceSession.findFirst({ where: { userId: user.id }, orderBy: { startedAt: "desc" } }),
     db.mockAttempt.findFirst({ where: { userId: user.id, submittedAt: null, deadlineAt: { gt: new Date(Date.now() - 60_000) } }, orderBy: { startedAt: "desc" } }),
   ]);
   const stale = await backupStaleness(user, s);
+  const { all, core, gs } = goal;
+  const fresh = all.chapters.filter((c) => !c.done && c.total >= 20).slice(0, 5); // most asked first
   const open = lastSession && (await sessionCounts(user.id, [lastSession], s.skipUnverified)).get(lastSession.id);
   const attempted = prog.subjects.reduce((a, x) => a + x.attempted, 0);
   const attempts = prog.subjects.reduce((a, x) => a + x.attempts, 0);
   const correct = prog.subjects.reduce((a, x) => a + x.correct, 0);
   const masteredPatterns = patterns.filter((p) => p.level.label === "Mastered").length;
-  const coverage = bank.unique ? attempted / bank.unique : 0;
   const weak = chapters.filter((c) => c.attempts >= 10 && (c.accuracy ?? 1) < 0.65).sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0)).slice(0, 5);
   const examDays = s.examDate ? Math.ceil((new Date(s.examDate).getTime() - Date.now()) / 864e5) : null;
   const hour = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();
@@ -61,14 +66,14 @@ export default async function Dashboard() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <LinkBtn href="/practice/start?mode=revision" variant="primary"><Repeat size={15} /> Revise now</LinkBtn>
-              <LinkBtn href="/patterns"><Layers size={15} /> Patterns</LinkBtn>
+              <LinkBtn href="/goal"><Goal size={15} /> Goal Tracker</LinkBtn>
               <LinkBtn href="/practice"><Target size={15} /> Practice</LinkBtn>
               <LinkBtn href="/mocks"><Timer size={15} /> Mock test</LinkBtn>
               {resume && <LinkBtn href={resume.href} variant="violet"><Play size={15} /> {resume.label.length > 48 ? `${resume.label.slice(0, 46)}…` : resume.label}</LinkBtn>}
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-            <Ring value={coverage} size={104} label={pct(coverage)} sub="PYQ coverage" />
+            <Ring value={all.total ? all.done / all.total : 0} size={104} label={share(all.done, all.total)} sub="goal done" />
             <Ring value={attempts ? correct / attempts : 0} size={104} label={attempts ? pct(correct / attempts) : "—"} sub="accuracy" />
             <Link href="/profile#readiness" title="Readiness estimate: see how it is calculated"><Ring value={ready.pct / 100} size={104} label={`${ready.pct}%`} sub="ASO readiness*" /></Link>
           </div>
@@ -83,31 +88,51 @@ export default async function Dashboard() {
       )}
       <HowTo title="How the Command Centre works" items={[
         <><b>Where you&apos;re losing marks</b> shows only real leaks: negative marking, weak patterns, slow chapters, the most common mistake type. Chapters you have not started are listed separately.</>,
-        <><b>Run-rate</b>: PYQs left ÷ (days to exam − 30-day revision buffer) gives the number of new PYQs needed per day, next to your 7-day average. <b>Attempted today</b> counts the new PYQs you have tried today, so compare it with Needed / day; questions you did again are shown separately as &ldquo;again&rdquo;.</>,
+        <><b>Needed / day (except GS)</b>: Maths, Reasoning and English problems left from {GOAL_FROM} to 2026 ÷ days left before the {goal.bufferDays}-day revision time. It is worked out again every day from what you solve; GS is shown beside it. <b>Attempted today</b> and the average count the same problems, so you can compare. Problems before {GOAL_FROM} are bonus and are not counted.</>,
         <><b>ASO readiness*</b> is an estimate from your accuracy, speed, coverage, mocks and consistency, not an official probability. Open it to see each part.</>,
       ]} />
 
+      <section className="card p-4 md:p-5">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          <div className="min-w-56 flex-1">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Goal size={20} className="text-violet" /> My goal</h2>
+            <p className="mt-0.5 text-sm text-muted">Solve all <b className="text-text">{fmt(all.total)}</b> CGL problems from {GOAL_FROM} to 2026{goal.end && <> by <b className="text-text">{shortDay(addDays(goal.end, -1), { day: "numeric", month: "long", year: "numeric" })}</b>, then revise for {goal.bufferDays} days</>}.</p>
+          </div>
+          <Link href="/goal" className="btn goal-btn">Open Goal Tracker</Link>
+        </div>
+        <div className="mt-3 flex items-center gap-3"><Battery done={all.done} total={all.total} big className="flex-1" /><b className="font-display text-2xl tabular-nums text-ok">{share(all.done, all.total)}</b></div>
+        <div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+          {goal.subjects.map((x) => { const now = x.chapters.find((c) => c.left); return (
+            <Link key={x.code} href={`/goal?s=${x.code}#${x.code}`} className="block text-sm hover:text-violet">
+              <span className="flex items-baseline gap-2"><SubjectDot code={x.code} /><b>{SUBJECT_SHORT[x.code]}</b><span className="ml-auto tabular-nums text-muted">{fmt(x.done)} / {fmt(x.total)}</span></span>
+              <Battery done={x.done} total={x.total} className="mt-1.5" />
+              <span className="mt-1 block truncate text-xs text-muted">{now ? <>Now: {now.name}</> : "All chapters completed ✓"}</span>
+            </Link>); })}
+        </div>
+      </section>
+
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
-        <Stat label="Unique PYQs" value={fmt(bank.unique)} sub={`${fmt(bank.total)} imported`} />
-        <Stat label="Attempted" value={fmt(attempted)} sub={`${fmt(bank.unique - attempted)} untouched`} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <Stat label={`Goal: ${GOAL_FROM} to 2026`} value={fmt(all.total)} sub="problems, all four subjects" />
+        <Stat label="Done" value={fmt(all.done)} sub={`${fmt(all.left)} left`} />
+        <Stat label="Days left" value={goal.daysLeft ?? "—"} sub={goal.daysLeft != null ? `then ${goal.bufferDays} days to revise` : <Link href="/settings" className="text-violet">set exam date</Link>} />
+        <Stat label="Attempted today (except GS)" value={fmt(core.today)} tone={core.need != null && core.today >= core.need ? "green" : undefined} sub={<>plus {fmt(gs.today)} GS{again > 0 && ` · +${again} again`}</>} />
+        <Stat label="Needed / day (except GS)" value={core.need != null ? fmt(core.need) : "—"} tone={core.status === "Behind" ? "red" : core.status === "Ahead" ? "green" : undefined}
+          sub={core.need != null ? <>plus {fmt(gs.need ?? 0)} GS · 7-day avg {Math.round(core.avg7)} · <b>{core.status}</b></> : <Link href="/settings" className="text-violet">set exam date</Link>} />
         <Stat label="Revision due today" value={fmt(prog.dueToday)} tone={prog.dueToday ? "violet" : undefined} sub={prog.overdue ? `${prog.overdue} overdue` : "none overdue"} />
-        <Stat label="Attempted today" value={fmt(pace.today)} tone={pace.required != null && pace.today >= pace.required ? "green" : undefined} sub={pace.todayAgain ? `new · +${pace.todayAgain} again` : "new questions"} />
-        <Stat label="Needed / day" value={pace.required != null ? fmt(pace.required) : "—"} tone={pace.status === "Behind" ? "red" : pace.status === "Ahead" ? "green" : undefined}
-          sub={pace.required != null ? <>7-day avg {pace.avg7} · <b>{pace.status}</b></> : <Link href="/settings" className="text-violet">set exam date</Link>} />
         <Stat label="Patterns" value={fmt(bank.patterns)} sub={`${masteredPatterns} mastered`} />
         <Stat label="Recall due" value={fmt(prog.cardsDue + prog.theoryDue)} sub="cards & formulas" />
         <Stat label="Streak" value={<span className="inline-flex items-center gap-1"><Flame size={18} className="text-crimson" />{time.streak}</span>} sub={`best ${time.best} days`} />
         <Stat label="This week" value={`${(time.weekMin / 60).toFixed(1)} h`} sub={`${(time.todayMin / 60).toFixed(1)} h today`} />
       </div>
 
-      <DailySolved d={daily} needed={pace.required} />
+      <DailySolved d={goal.daily} needed={core.need} />
 
       {/* subject progress */}
-      <Card title={<span className="text-base">Subject progress</span>} action={<Link href="/analytics" className="text-sm text-violet hover:underline">analytics →</Link>}>
+      <Card title={<span className="text-base">Subject progress ({GOAL_FROM} to 2026)</span>} action={<Link href="/analytics" className="text-sm text-violet hover:underline">analytics →</Link>}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {prog.subjects.filter((x) => SUBJECTS.includes(x.code as never)).map((x) => (
-            <SubjectTile key={x.code} x={x} targetSec={s.targetSecondsT2[x.code as keyof typeof s.targetSecondsT2] ?? 45} />
+          {[...goal.subjects, { ...goal.computer, code: "COMPUTER" as const }].map((x) => (
+            <SubjectTile key={x.code} x={x} href={x.code === "COMPUTER" ? "/practice?subject=COMPUTER" : `/goal?s=${x.code}#${x.code}`} targetSec={s.targetSecondsT2[x.code] ?? 45} />
           ))}
           <StudyTile week={time.week} weekMin={time.weekMin} />
         </div>
@@ -127,9 +152,9 @@ export default async function Dashboard() {
           )}
         </Card>
         <Card title="Not started / gone cold">
-          {untouched.fresh.length + untouched.stale.length === 0 ? <p className="text-sm text-muted">Every big chapter has been started.</p> : (
+          {fresh.length + untouched.stale.length === 0 ? <p className="text-sm text-muted">Every big chapter has been started.</p> : (
             <ul className="space-y-2 text-sm">
-              {untouched.fresh.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{c.total} PYQs, none tried</span></Link></li>)}
+              {fresh.map((c) => <li key={c.id}><Link href={`/goal?s=${c.s}#${c.s}`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.s} /> {c.name}</span><span className="text-xs text-muted">{fmt(c.total)} problems, none tried</span></Link></li>)}
               {untouched.stale.map((c) => <li key={c.id}><Link prefetch={false} href={`/practice/start?mode=chapter&chapter=${c.id}`} className="flex justify-between gap-2 hover:text-violet"><span className="truncate"><SubjectDot code={c.subject} /> {c.name}</span><span className="text-xs text-muted">{Math.floor((Date.now() - new Date(c.last!).getTime()) / 864e5)} days ago</span></Link></li>)}
             </ul>
           )}

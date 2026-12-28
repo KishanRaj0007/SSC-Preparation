@@ -1,7 +1,7 @@
 "use client";
 import {
-  BarChart3, BookOpen, Brain, CalendarDays, Flame, Gauge, GraduationCap, Layers, LayoutDashboard, Library, ListChecks,
-  Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
+  BarChart3, BookOpen, Goal, Brain, CalendarDays, Flame, Gauge, GraduationCap, LayoutDashboard, Library, ListChecks,
+  Gift, Menu, NotebookPen, Repeat, Search, Settings, ShieldCheck, Sparkles, Target, Timer, TriangleAlert, X, ScrollText, Keyboard, CircleHelp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -14,14 +14,15 @@ type ShellUser = { handle: string; email: string; rating: number; title: string;
 const NAV = [
   { group: "Today", items: [
     { href: "/", label: "Command Centre", icon: LayoutDashboard },
+    { href: "/goal", label: "Goal Tracker", icon: Goal },
     { href: "/revision", label: "Revision", icon: Repeat, badge: "due" as const },
-    { href: "/patterns", label: "Patterns", icon: Layers },
     { href: "/upsolve", label: "Up-solve Problems", icon: ListChecks },
     { href: "/planner", label: "Planner", icon: CalendarDays },
   ]},
   { group: "Learn", items: [
     { href: "/papers", label: "CGL Papers", icon: ScrollText },
     { href: "/practice", label: "Practice & Question Bank", icon: Target },
+    { href: "/bonus", label: "Bonus Problems", icon: Gift },
     { href: "/coverage", label: "Pattern Coverage", icon: Gauge },
     { href: "/theory", label: "Theory Studio", icon: BookOpen },
     { href: "/flashcards", label: "Flashcards", icon: Brain, badge: "cards" as const },
@@ -53,7 +54,7 @@ export function Shell({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/practice" && path.startsWith("/questions")));
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/practice" && path.startsWith("/questions")) || (href === "/goal" && path.startsWith("/patterns")));
 
   const nav = (
     <nav className="flex flex-col gap-4 px-3 pb-4">

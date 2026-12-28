@@ -17,7 +17,7 @@ export type MissionItem = {
   kind: "revision" | "weak" | "pattern" | "new" | "cards" | "mock" | "speed" | "review" | "errors";
 };
 
-const SUBJECT_LABEL: Record<string, string> = { MATH: "Maths", ENGLISH: "English", GA: "GA", REASONING: "Reasoning", COMPUTER: "Computer" };
+const SUBJECT_LABEL: Record<string, string> = { MATH: "Maths", ENGLISH: "English", GA: "GS", REASONING: "Reasoning", COMPUTER: "Computer" };
 
 /**
  * Daily Mission: "what should I study today?", in strict priority order.

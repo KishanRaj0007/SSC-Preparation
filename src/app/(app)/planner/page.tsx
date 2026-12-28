@@ -7,7 +7,9 @@ import { requireUser, settingsOf, SUBJECTS } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { revisionForecast, taskProgress } from "@/lib/plan";
 import { dayKey } from "@/lib/practice";
-import { paceStats, studyTime } from "@/lib/stats";
+import { daysBetween } from "@/lib/goal";
+import { goalOverview } from "@/lib/goal-data";
+import { studyTime } from "@/lib/stats";
 
 export const metadata = { title: "Planner" };
 
@@ -22,13 +24,13 @@ export default async function PlannerPage() {
   const today = dayKey();
   const weekEnd = new Date(today.getTime() + 7 * 864e5);
   const weekAgo = new Date(today.getTime() - 6 * 864e5);
-  const [tasks, overdue, time, logs, routines, pace, forecast, bySubject, chapters] = await Promise.all([
+  const [tasks, overdue, time, logs, routines, goal, forecast, bySubject, chapters] = await Promise.all([
     db.planTask.findMany({ where: { userId: user.id, day: { gte: today, lt: weekEnd } }, orderBy: [{ day: "asc" }, { done: "asc" }, { createdAt: "asc" }] }),
     db.planTask.count({ where: { userId: user.id, done: false, day: { lt: today } } }),
     studyTime(user.id, s),
     db.studyLog.findMany({ where: { userId: user.id }, orderBy: [{ day: "desc" }, { createdAt: "desc" }], take: 25 }),
     db.planRoutine.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
-    paceStats(user.id, s.examDate, s.bufferDays),
+    goalOverview(user.id, s),
     revisionForecast(user.id, 14),
     db.studyLog.groupBy({ by: ["subject"], where: { userId: user.id, day: { gte: weekAgo } }, _sum: { minutes: true } }),
     db.chapter.findMany({ orderBy: [{ subject: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, subject: { select: { code: true } } } }),
@@ -39,10 +41,11 @@ export default async function PlannerPage() {
   const maxDue = Math.max(s.dailyRevisionCap, ...forecast.map((f) => f.due));
   const actual = (code: string | null) => bySubject.find((b) => b.subject === code)?._sum.minutes ?? 0;
 
+  const pace = goal.core, examDays = s.examDate ? daysBetween(goal.today, s.examDate.slice(0, 10)) : 0;
   return (
     <div className="space-y-5">
       <PageHeader kicker="Planner" title="Plan the week"
-        subtitle={<>Daily plan {h(s.dailyMinutes)} h · today {h(time.todayMin)} h logged · {time.streak}-day streak{pace.daysLeft != null && pace.daysLeft > 0 ? ` · ${pace.daysLeft} days to exam` : ""}{!s.examDate && <> · <Link href="/settings" className="text-violet">set exam date</Link></>}</>}
+        subtitle={<>Daily plan {h(s.dailyMinutes)} h · today {h(time.todayMin)} h logged · {time.streak}-day streak{examDays > 0 ? ` · ${examDays} days to exam` : ""}{!s.examDate && <> · <Link href="/settings" className="text-violet">set exam date</Link></>}</>}
         actions={<div className="flex flex-wrap gap-2">
           <form action={missionToPlan}><button className="btn btn-primary"><Sparkles className="h-4 w-4" /> Add today’s mission</button></form>
           <form action={autoFillWeek}><button className="btn btn-ghost" disabled={!routines.some((r) => r.active)} title={routines.length ? "Create this week's tasks from your routines" : "Add a routine first"}><CalendarPlus className="h-4 w-4" /> Auto-fill week</button></form>
@@ -59,12 +62,12 @@ export default async function PlannerPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Pacing">
-          {pace.required == null ? <p className="text-sm text-muted"><Link href="/settings" className="text-violet">Set your exam date</Link> to get a run-rate.</p> : (
+          {pace.need == null ? <p className="text-sm text-muted"><Link href="/settings" className="text-violet">Set your exam date</Link> to get a run-rate.</p> : (
             <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-muted">Answerable PYQs not attempted</span><b>{pace.left.toLocaleString("en-IN")}</b></div>
-              <div className="flex justify-between"><span className="text-muted">Days left − {pace.bufferDays}-day buffer</span><b>{pace.daysLeft} − {pace.bufferDays} = {pace.usableDays}</b></div>
-              <div className="flex justify-between"><span className="text-muted">Needed per day</span><b>{pace.required}</b></div>
-              <div className="flex justify-between"><span className="text-muted">Your 7-day average</span><b>{pace.avg7}</b></div>
+              <div className="flex justify-between"><span className="text-muted">2018 to 2026 problems left, except GS</span><b>{pace.left.toLocaleString("en-IN")}</b></div>
+              <div className="flex justify-between"><span className="text-muted">Days left before {goal.bufferDays}-day revision</span><b>{goal.daysLeft}</b></div>
+              <div className="flex justify-between"><span className="text-muted">Needed per day (except GS)</span><b>{pace.need}</b></div>
+              <div className="flex justify-between"><span className="text-muted">Your 7-day average</span><b>{Math.round(pace.avg7)}</b></div>
               <div className={`mt-2 rounded-lg px-3 py-2 text-center font-semibold ${pace.status === "Behind" ? "bg-bad/15 text-bad" : pace.status === "Ahead" ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{pace.status}</div>
             </div>
           )}

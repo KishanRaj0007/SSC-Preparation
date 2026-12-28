@@ -15,7 +15,7 @@ export const textOk = (skip: boolean): Prisma.QuestionWhereInput => (skip ? { te
 /** The same rules in raw SQL, for a "Question" aliased q. */
 export const SQL_UNVERIFIED = Prisma.sql`(q."textStatus"='NEEDS_REVIEW' OR q."optionsStatus"='NEEDS_REVIEW')`;
 export const sqlTextOk = (skip: boolean) => (skip ? Prisma.sql`AND NOT ${SQL_UNVERIFIED}` : Prisma.empty);
-const SQL_SERVED = Prisma.sql`q."duplicateOfId" IS NULL AND q."correctKey" IS NOT NULL AND q."textStatus"<>'UNRESOLVED' AND q."answerStatus"<>'UNRESOLVED'`;
+export const SQL_SERVED = Prisma.sql`q."duplicateOfId" IS NULL AND q."correctKey" IS NOT NULL AND q."textStatus"<>'UNRESOLVED' AND q."answerStatus"<>'UNRESOLVED'`;
 
 /** Every chapter with its unique questions, how many have unverified text and how many are unreadable. */
 export async function textStatusByChapter() {

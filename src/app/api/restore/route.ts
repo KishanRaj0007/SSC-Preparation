@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
   const tstates = arr("theoryStates").filter((t) => tids.has(String(t.theoryId)));
   const states = arr("questionStates").filter(hasQ);
   const cols = arr("collections");
+  const goalPlan = arr("goalPlan"), goalDays = arr("goalDays");
 
   if (dryRun) {
     await plan("sessions", "Practice sessions", sessions, db.practiceSession as never);
@@ -103,6 +104,8 @@ export async function POST(req: NextRequest) {
     await plan("flashcards", "Flashcards", cards, db.flashcard as never);
     await plan("tasks", "Planner tasks", tasks, db.planTask as never);
     await plan("routines", "Routines", routines, db.planRoutine as never);
+    const haveDays = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int n FROM "GoalDay" WHERE "userId"=${user.id} AND day::text IN (${Prisma.join(["", ...goalDays.map((d) => String(d.day).slice(0, 10))])})`;
+    diff.push({ section: "tasks", label: "Goal Tracker days", inFile: goalDays.length, add: goalDays.length - haveDays[0].n, skip: haveDays[0].n });
     await plan("logs", "Study logs", logs, db.studyLog as never);
     await plan("mocks", "Mock attempts", mocks, db.mockAttempt as never);
     await plan("typing", "Typing (DEST) results", typing, db.typingResult as never);
@@ -151,6 +154,12 @@ export async function POST(req: NextRequest) {
     await many("flashcards", "flashcards", () => db.flashcard.createMany({ data: cards.map((x) => ({ ...(x as Prisma.FlashcardCreateManyInput), ...me, questionId: x.questionId && qids.has(String(x.questionId)) ? String(x.questionId) : null, theoryId: x.theoryId && tids.has(String(x.theoryId)) ? String(x.theoryId) : null, chapterId: x.chapterId && chIds.has(String(x.chapterId)) ? String(x.chapterId) : null, occlusions: (x.occlusions ?? []) as Prisma.InputJsonValue })), skipDuplicates: true }));
     await many("tasks", "tasks", () => db.planTask.createMany({ data: tasks.map((x) => ({ ...(x as Prisma.PlanTaskCreateManyInput), ...me })), skipDuplicates: true }));
     await many("routines", "routines", () => db.planRoutine.createMany({ data: routines.map((x) => ({ ...(x as Prisma.PlanRoutineCreateManyInput), ...me })), skipDuplicates: true }));
+    await many("tasks", "goal tracker", async () => {
+      // existing rows are kept; the plan first, then its days
+      const mine = (rows: Row[]) => JSON.stringify(rows.map((x) => ({ ...x, ...me })));
+      const n = await db.$executeRaw`INSERT INTO "GoalPlan" SELECT * FROM jsonb_populate_recordset(NULL::"GoalPlan", ${mine(goalPlan)}::jsonb) ON CONFLICT DO NOTHING`;
+      return { count: n + (await db.$executeRaw`INSERT INTO "GoalDay" SELECT * FROM jsonb_populate_recordset(NULL::"GoalDay", ${mine(goalDays)}::jsonb) ON CONFLICT DO NOTHING`) };
+    });
     await many("logs", "study logs", () => db.studyLog.createMany({ data: logs.map((x) => ({ ...(x as Prisma.StudyLogCreateManyInput), ...me })), skipDuplicates: true }));
     await many("mocks", "mocks", () => db.mockAttempt.createMany({ data: mocks.map((x) => ({ ...(strip(x, "templateId") as Prisma.MockAttemptCreateManyInput), ...me, config: x.config as Prisma.InputJsonValue, responses: (x.responses ?? {}) as Prisma.InputJsonValue, result: (x.result ?? undefined) as Prisma.InputJsonValue })), skipDuplicates: true }));
     await many("typing", "typing", () => db.typingResult.createMany({ data: typing.map((x) => ({ ...(x as Prisma.TypingResultCreateManyInput), ...me })), skipDuplicates: true }));

@@ -42,7 +42,7 @@ export function Uploader() {
       <input type="file" name="file" accept="application/pdf" className="input text-sm" />
       <input name="title" placeholder="Title (optional)" className="input" />
       <div className="grid grid-cols-3 gap-2">
-        <select name="subject" className="input" aria-label="Subject"><option value="MATH">Maths</option><option value="REASONING">Reasoning</option><option value="ENGLISH">English</option><option value="GA">GA</option></select>
+        <select name="subject" className="input" aria-label="Subject"><option value="MATH">Maths</option><option value="REASONING">Reasoning</option><option value="ENGLISH">English</option><option value="GA">GS</option></select>
         <select name="language" className="input" aria-label="OCR language"><option value="eng">English</option><option value="hin+eng">Hindi + English</option></select>
         <select name="parserProfile" className="input" aria-label="Parser"><option value="auto">Auto</option><option value="kiran_ga">Kiran GA layout</option><option value="generic">Generic</option></select>
       </div>

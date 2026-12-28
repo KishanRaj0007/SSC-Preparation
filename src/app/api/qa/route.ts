@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       await db.questionState.upsert({
         where: key,
         create: { userId: user.id, questionId: d.questionId, retiredAt: new Date(), suspended: true, mastered: true },
-        update: retire ? { retiredAt: new Date(), suspended: true, mastered: true } : { retiredAt: null, suspended: false, dueAt: new Date() },
+        update: retire ? { retiredAt: new Date(), suspended: true, mastered: true } : { retiredAt: null, suspended: false, ...(s?.attempts ? { dueAt: new Date() } : { mastered: false }) }, // never answered: back to "not attempted", not into revision
       });
       return NextResponse.json({ ok: true, retired: retire });
     }

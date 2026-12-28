@@ -235,6 +235,15 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
     } catch (e) { setErr(String(e)); }
   };
 
+  /** The two coloured buttons beside every question, before and after answering. Each one undoes itself. */
+  const mark = async (what: "retire" | "bank") => {
+    const st = cur?.state;
+    try {
+      const r = await post("/api/qa", what === "bank" ? { action: "bank", questionId: id, on: !st?.inBank } : { action: "retire", questionId: id });
+      setCache((c) => ({ ...c, [id]: { ...c[id], state: { ...(c[id].state ?? { attempts: 0, color: "none", bookmarked: false }), ...(what === "bank" ? { inBank: r.inBank } : { retired: r.retired }) } } }));
+    } catch (e) { setErr(String(e)); }
+  };
+
   if (finished) return <Summary title={title} ids={visible.map((x) => x.q)} results={results} onBack={() => setFinished(false)} nextBatch={nextBatch} />;
 
   return (
@@ -273,7 +282,13 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
               {(cur.question.textStatus === "NEEDS_REVIEW" || cur.question.optionsStatus === "NEEDS_REVIEW") && <span className="chip chip-yellow">text unverified</span>}
               <span className="ml-auto font-mono text-[10.5px] text-faint">{cur.question.code}</span>
             </div>
-            <div className="text-[16.5px] leading-relaxed"><Md>{cur.question.text}</Md></div>
+            <div className="flex flex-col-reverse gap-3 md:flex-row md:items-start md:gap-5">
+              <div className="min-w-0 flex-1 text-[16.5px] leading-relaxed"><Md>{cur.question.text}</Md></div>
+              <div className="flex shrink-0 flex-wrap gap-2 md:w-44 md:flex-col">
+                <button className="btn btn-sm btn-retire" aria-pressed={!!cur.state?.retired} onClick={() => mark("retire")} title="Mastered for good: it will not come back in revision or as a new question. Press again to undo."><Archive size={14} /> {cur.state?.retired ? "Retired (undo)" : "Retire"}</button>
+                <button className="btn btn-sm btn-upsolve" aria-pressed={!!cur.state?.inBank} onClick={() => mark("bank")} title="Keep it in the Up-solve tab to practise again. The revision schedule does not change. Press again to undo.">{cur.state?.inBank ? <ListChecks size={14} /> : <ListPlus size={14} />} {cur.state?.inBank ? "In Up-solve (undo)" : "Add to Up-solve"}</button>
+              </div>
+            </div>
             {cur.diagram && <img src={cur.diagram} alt="diagram" className="mt-3 max-h-80 rounded-lg border hairline" />}
             {cur.question.hasDiagram && !cur.diagram && !!cur.pageImage && (
               <button className="chip chip-yellow mt-2" onClick={() => setShowPage(true)}><FileImage size={12} /> This question has a figure — view the original page</button>
@@ -317,8 +332,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
                 </div>
               </div>
             ) : (
-              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} onSimilar={similar} injected={injected[id]}
-                onUpsolve={(on) => setCache((c) => ({ ...c, [id]: { ...c[id], state: { ...(c[id].state ?? { attempts: 0, color: "none", bookmarked: false }), inBank: on } } }))} />
+              <Feedback key={`fb-${id}`} q={cur} res={res} onNext={() => go(1)} onShowPage={() => setShowPage(true)} target={target} onSimilar={similar} injected={injected[id]} />
             )}
 
             {showPage && cur.pageImage && (
@@ -362,7 +376,7 @@ export function PracticePlayer({ sessionId, title, ids: ids0, startAt, targetSec
   );
 }
 
-function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onUpsolve }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number; onSimilar: () => void; injected?: string; onUpsolve: (on: boolean) => void }) {
+function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected }: { q: Loaded; res: Result; onNext: () => void; onShowPage: () => void; target: number; onSimilar: () => void; injected?: string }) {
   const sol = q.solution;
   const [cat, setCat] = useState<string | null>(null);
   const [why, setWhy] = useState("");
@@ -372,7 +386,6 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onU
   const [bm, setBm] = useState(!!q.state?.bookmarked);
   const [tags, setTags] = useState<string[]>(q.state?.bookmarkTags ?? []);
   const bank = !!q.state?.inBank; // kept by the player, so it is still right after moving away and back
-  const [retired, setRetired] = useState(!!q.state?.retired);
   const [longM, setLongM] = useState(!!q.state?.longMethod);
   const [showAlt, setShowAlt] = useState(false);
   const wrong = res.correct === false || res.selected == null;
@@ -391,12 +404,6 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onU
     setTags(r.tags); setBm(r.bookmarked);
   };
   const card = async () => { await post("/api/qa", { action: "flashcard", questionId: q.question.id }); setSaved("Flashcard created"); };
-  const toggleUpsolve = async () => {
-    const r = await post("/api/qa", { action: "bank", questionId: q.question.id, on: !bank });
-    onUpsolve(r.inBank);
-    setSaved(r.inBank ? "Added to Up-solve. Its normal revision date is unchanged." : "Removed from Up-solve");
-  };
-  const retire = async () => { const r = await post("/api/qa", { action: "retire", questionId: q.question.id }); setRetired(r.retired); setSaved(r.retired ? "Retired: it will not come back in revision" : "Back in revision"); };
   const longMethod = async () => { const r = await post("/api/qa", { action: "long-method", questionId: q.question.id }); setLongM(r.longMethod); setSaved(r.longMethod ? "Queued for the speed drill until you solve it in time" : "Long-method flag removed"); };
 
   const pat = sol?.patterns[0]?.pattern;
@@ -487,11 +494,9 @@ function Feedback({ q, res, onNext, onShowPage, target, onSimilar, injected, onU
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-ghost btn-sm" onClick={toggleBm}>{bm ? <BookmarkCheck size={14} className="text-violet" /> : <Bookmark size={14} />} {bm ? "Bookmarked" : "Bookmark"}</button>
         <button className="btn btn-ghost btn-sm" onClick={card}><Plus size={14} /> Flashcard</button>
-        <button className="btn btn-ghost btn-sm" onClick={toggleUpsolve} title={bank ? "Take it out of the Up-solve tab" : "Keep it in the Up-solve tab to practise again. The revision schedule does not change."}>{bank ? <ListChecks size={14} className="text-violet" /> : <ListPlus size={14} />} {bank ? "In Up-solve (undo)" : "Add to Up-solve"}</button>
         {/* read before this answer, attempts = times solved again, this one included; for a reopened set it already counts this one */}
         {bank && <span className="chip chip-violet">revised {Math.max(0, (q.state?.attempts ?? 0) - (res.restored ? 1 : 0))}×</span>}
         {res.correct && <button className={cx("btn btn-ghost btn-sm", longM && "border-warn text-warn")} onClick={longMethod} title="Solved, but with a long method: practise it again in the speed drill"><Timer size={14} /> {longM ? "Long method ✓" : "Solved via long method"}</button>}
-        <button className="btn btn-ghost btn-sm" onClick={retire} title="Mastered for good: stop showing it in revision (undo any time)"><Archive size={14} /> {retired ? "Retired (undo)" : "Retire"}</button>
         {q.pageImage && <button className="btn btn-ghost btn-sm" onClick={onShowPage}><Eye size={14} /> Original page</button>}
         <Link href={`/questions/${q.question.id}`} className="btn btn-ghost btn-sm">Details & history</Link>
         {saved && <span className="text-xs text-ok">{saved}</span>}
@@ -526,7 +531,8 @@ function Summary({ title, ids, results, onBack, nextBatch }: { title: string; id
           <button className="btn btn-ghost" onClick={onBack}>Back to questions</button>
           {wrongIds.length > 0 && <Link className="btn btn-violet" href={`/errors`}>Review mistakes in the Error Notebook</Link>}
           {nextBatch && <a className="btn btn-violet" href={nextBatch}>Next batch →</a>}
-          <Link className="btn btn-primary" href="/">Command Centre</Link>
+          <Link className="btn btn-ghost" href="/">Command Centre</Link>
+          <Link className="btn btn-primary" href="/goal">Goal Tracker</Link>
         </div>
       </div>
     </div>

@@ -1,31 +1,31 @@
 import { BookOpenText, Calculator, ChartColumn, Clock, Cpu, Globe, Puzzle } from "lucide-react";
 import Link from "next/link";
+import { share } from "./goal";
 import { fmt, pct, SUBJECT_SHORT, subjectColor } from "./ui";
 
 const ICON = { MATH: Calculator, REASONING: Puzzle, ENGLISH: BookOpenText, GA: Globe, COMPUTER: Cpu } as const;
 
-type Row = { code: string; unique: number; attempted: number; accuracy: number | null; avgSec: number | null; red: number; yellow: number; green: number };
+type Row = { code: string; total: number; done: number; accuracy: number | null; avgSec: number | null; red: number; yellow: number; green: number };
 
 const tint = (c: string) => ({ background: `linear-gradient(150deg, color-mix(in srgb, ${c} 20%, var(--panel)), color-mix(in srgb, ${c} 5%, var(--panel)) 65%)`, borderColor: `color-mix(in srgb, ${c} 45%, var(--line))` });
 
 /** One colourful tile per subject: attempted, accuracy, average time, and how strong the attempted questions are. */
-export function SubjectTile({ x, targetSec }: { x: Row; targetSec: number }) {
+export function SubjectTile({ x, targetSec, href }: { x: Row; targetSec: number; href: string }) {
   const c = subjectColor(x.code);
   const Icon = ICON[x.code as keyof typeof ICON] ?? BookOpenText;
   const acc = x.accuracy == null ? "text-faint" : x.accuracy >= 0.75 ? "text-ok" : x.accuracy >= 0.55 ? "text-warn" : "text-bad";
   const speed = x.avgSec == null ? "text-faint" : x.avgSec <= targetSec ? "text-ok" : x.avgSec <= targetSec * 1.5 ? "text-warn" : "text-bad";
   const parts = [["strong", x.green, "bg-ok"], ["improving", x.yellow, "bg-warn"], ["weak", x.red, "bg-bad"]] as const;
   const rated = x.green + x.yellow + x.red;
-  const share = x.unique ? (x.attempted / x.unique) * 100 : 0;
   return (
-    <Link href={`/practice?subject=${x.code}`} className="block rounded-2xl border p-4 transition-transform hover:-translate-y-0.5" style={tint(c)}>
+    <Link href={href} className="block rounded-2xl border p-4 transition-transform hover:-translate-y-0.5" style={tint(c)}>
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: `color-mix(in srgb, ${c} 82%, black)` }}><Icon size={21} /></span>
         <span className="font-display text-lg font-bold">{SUBJECT_SHORT[x.code]}</span>
-        <span className="ml-auto text-sm font-semibold tabular-nums text-muted">{share > 0 && share < 0.1 ? "<0.1" : share.toFixed(share > 0 && share < 10 ? 1 : 0)}% of bank</span>
+        <span className="ml-auto text-sm font-semibold tabular-nums text-muted">{share(x.done, x.total)} done</span>
       </div>
       <div className="mt-4 grid grid-cols-[1.25fr_1fr_1fr] gap-2">
-        <div><div className="font-display text-[26px] font-bold leading-none tabular-nums">{fmt(x.attempted)}</div><div className="mt-1.5 text-[13px] text-muted">of {fmt(x.unique)} tried</div></div>
+        <div><div className="font-display text-[26px] font-bold leading-none tabular-nums">{fmt(x.done)}</div><div className="mt-1.5 text-[13px] text-muted">of {fmt(x.total)} done</div></div>
         <div><div className={`font-display text-[26px] font-bold leading-none tabular-nums ${acc}`}>{x.accuracy == null ? "—" : pct(x.accuracy)}</div><div className="mt-1.5 text-[13px] text-muted">accuracy</div></div>
         <div title={`Tier-II target: ${targetSec} seconds`}><div className={`font-display text-[26px] font-bold leading-none tabular-nums ${speed}`}>{x.avgSec == null ? "—" : `${Math.round(x.avgSec)}s`}</div><div className="mt-1.5 text-[13px] text-muted">avg (goal {targetSec}s)</div></div>
       </div>
@@ -38,7 +38,7 @@ export function SubjectTile({ x, targetSec }: { x: Row; targetSec: number }) {
         </div>
       </>) : (<>
         <div className="mt-4 h-2.5 rounded-full bg-panel-2" />
-        <div className="mt-2 text-[13px] text-muted">{x.unique === 0 ? "No questions imported yet." : "Not started. Tap to practise."}</div>
+        <div className="mt-2 text-[13px] text-muted">{x.total === 0 ? "No questions imported yet." : "Not started. Tap to practise."}</div>
       </>)}
     </Link>
   );
@@ -67,11 +67,11 @@ export function StudyTile({ week, weekMin }: { week: { day: string; minutes: num
   );
 }
 
-type Daily = { total: number; first: string | null; days: number; avg: number; week: { day: string; fresh: number; again: number }[]; weekTotal: number };
+type Daily = { total: number; first: string | null; days: number; avg: number; week: { day: string; fresh: number; gs: number }[] };
 const PLOT = 120;
 const dayLabel = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleDateString("en-IN", { timeZone: "UTC", ...o });
 
-/** Average new problems per day, with the last 7 days as bars. */
+/** Average new problems per day (Goal Tracker years, except GS), with the last 7 days as bars. */
 export function DailySolved({ d, needed }: { d: Daily; needed: number | null }) {
   const max = Math.max(10, ...d.week.map((w) => w.fresh));
   const avg = d.avg > 0 && d.avg < 10 ? d.avg.toFixed(1) : fmt(Math.round(d.avg));
@@ -81,7 +81,7 @@ export function DailySolved({ d, needed }: { d: Daily; needed: number | null }) 
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white" style={{ background: "color-mix(in srgb, var(--r-cyan) 70%, black)" }}><ChartColumn size={24} /></span>
           <div>
-            <div className="text-sm font-semibold text-muted">Current average</div>
+            <div className="text-sm font-semibold text-muted">Current average (except GS)</div>
             <div className="font-display text-4xl font-bold leading-tight tabular-nums">{avg} <span className="text-base font-semibold text-muted">problems / day</span></div>
           </div>
         </div>
@@ -90,11 +90,11 @@ export function DailySolved({ d, needed }: { d: Daily; needed: number | null }) 
           {needed != null && <div>Needed: <b className="tabular-nums text-text">{fmt(needed)}</b> / day</div>}
         </div>
       </div>
-      <div className="mt-5 flex justify-between text-sm"><span className="font-semibold">Last 7 days</span><span className="text-muted"><b className="tabular-nums text-text">{fmt(d.weekTotal)}</b> problems</span></div>
+      <div className="mt-5 flex justify-between text-sm"><span className="font-semibold">Last 7 days</span><span className="text-muted"><b className="tabular-nums text-text">{fmt(d.week.reduce((a, w) => a + w.fresh, 0))}</b> problems</span></div>
       <div className="mt-2">
         <div className="flex gap-2 sm:gap-4">
           {d.week.map((w, i) => (
-            <div key={w.day} className="min-w-0 flex-1 text-center" title={`${dayLabel(w.day, { weekday: "long", day: "numeric", month: "short" })}: ${w.fresh} new${w.again ? `, ${w.again} done again` : ""}`}>
+            <div key={w.day} className="min-w-0 flex-1 text-center" title={`${dayLabel(w.day, { weekday: "long", day: "numeric", month: "short" })}: ${w.fresh} new${w.gs ? `, plus ${w.gs} GS` : ""}`}>
               <div className="flex flex-col items-center justify-end border-b hairline" style={{ height: PLOT + 24 }}>
                 <span className={`text-sm font-bold tabular-nums ${w.fresh ? "" : "text-faint"}`}>{w.fresh}</span>
                 {w.fresh > 0 && <div className="mt-1 w-full max-w-14 rounded-t-md" style={{ height: Math.max(4, (w.fresh / max) * PLOT), background: "var(--r-cyan)" }} />}
@@ -105,7 +105,7 @@ export function DailySolved({ d, needed }: { d: Daily; needed: number | null }) 
           ))}
         </div>
       </div>
-      <p className="mt-3 text-xs text-muted">New problems you tried, right, wrong or unsolved; ones you did again are not counted.</p>
+      <p className="mt-3 text-xs text-muted">New 2018 to 2026 problems in Maths, Reasoning and English: right, wrong, unsolved or retired. Bonus problems, GS and ones you did again are not counted.</p>
     </section>
   );
 }

@@ -124,7 +124,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <Card title="Questions attempted per day"><CountBars data={trend} x="day" y="attempts" label="Attempts" /></Card>
           <Card title="Average seconds per question"><TrendLine data={trend} x="day" y="avgSec" label="Avg time" unit="s" /></Card>
           <Card title="Retention: accuracy on repeat attempts (%)"><TrendLine data={trend} x="day" y="retention" label="Retention" unit="%" domain={[0, 100]} /></Card>
-          <Card title="Weakest patterns (5+ attempts)" action={<Link href="/patterns" className="text-xs text-violet">all patterns →</Link>}>
+          <Card title="Weakest patterns (5+ attempts)" action={<Link href="/goal#chapters" className="text-xs text-violet">all patterns →</Link>}>
             {weakPatterns.length === 0 ? <p className="text-sm text-muted">Not enough data yet.</p> : (
               <ul className="space-y-1 text-sm">{weakPatterns.map((p) => <li key={p.id} className="flex justify-between gap-2"><Link href={`/patterns/${p.slug}`} className="truncate hover:text-violet"><SubjectDot code={p.subject} /> {p.name}</Link><span className="shrink-0 tabular-nums text-muted">{pct(p.accuracy)} · {p.attempts} attempts</span></li>)}</ul>
             )}

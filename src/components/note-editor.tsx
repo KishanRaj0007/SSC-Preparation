@@ -9,7 +9,7 @@ type Ch = { id: string; name: string; subject: string };
 type Note = { id: string; title: string; body: string; kind: string; pinned: boolean; subject: string | null; chapterId: string | null; tags: string[] };
 
 const KINDS = ["general", "formula", "grammar", "gk", "question", "mistake", "shortcut"];
-const SUBJECTS: [string, string][] = [["MATH", "Maths"], ["REASONING", "Reasoning"], ["ENGLISH", "English"], ["GA", "GA"], ["COMPUTER", "Computer"]];
+const SUBJECTS: [string, string][] = [["MATH", "Maths"], ["REASONING", "Reasoning"], ["ENGLISH", "English"], ["GA", "GS"], ["COMPUTER", "Computer"]];
 
 /** Note form. Paste a screenshot into the text box (or use Insert image) and it is uploaded and embedded. */
 export function NoteEditor({ note, chapters, back, defaults }: { note?: Note; chapters: Ch[]; back: string; defaults?: { subject?: string; chapterId?: string } }) {

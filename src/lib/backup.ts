@@ -15,6 +15,8 @@ export async function buildBackup(user: { id: string; email: string; name: strin
     db.planRoutine.findMany({ where: w }), db.studyLog.findMany({ where: w }), db.mockAttempt.findMany({ where: w }), db.typingResult.findMany({ where: w }),
     db.collection.findMany({ where: w, include: { items: true } }), db.mockTemplate.findMany({ where: w }),
   ]);
+  const goalPlan = await db.$queryRaw`SELECT * FROM "GoalPlan" WHERE "userId"=${user.id}`;
+  const goalDays = await db.$queryRaw`SELECT * FROM "GoalDay" WHERE "userId"=${user.id}`;
   let owner = {};
   if (user.role === "OWNER") {
     const questionEdits = await db.question.findMany({
@@ -28,7 +30,7 @@ export async function buildBackup(user: { id: string; email: string; name: strin
   }
   return {
     format: "ssc-prep-backup", version: 2, exportedAt: new Date(), user: { email: user.email, name: user.name, settings: user.settings },
-    questionStates, practiceSessions, attempts, errors, notes, flashcards, theoryStates, planTasks, planRoutines, studyLogs, mockAttempts, typingResults, collections, myTemplates, ...owner,
+    questionStates, practiceSessions, attempts, errors, notes, flashcards, theoryStates, planTasks, planRoutines, studyLogs, mockAttempts, typingResults, collections, myTemplates, goalPlan, goalDays, ...owner,
   };
 }
 

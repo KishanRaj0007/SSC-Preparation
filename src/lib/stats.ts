@@ -2,7 +2,8 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { endOfToday, startOfToday, studyDate } from "./questions";
-import { textOk } from "./text-status";
+import { GOAL_FROM } from "./goal";
+import { SQL_SERVED, sqlTextOk, textOk } from "./text-status";
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -130,42 +131,6 @@ export async function todayProgress(userId: string) {
   };
 }
 
-/** Run-rate: unattempted answerable PYQs ÷ days left (keeping a buffer for revision), versus the 7-day average.
- *  `today` counts new questions like `avg7` does (first attempts, unsolved ones included), so it compares with `required`. */
-export async function paceStats(userId: string, examDate: string | undefined, bufferDays = 30) {
-  const [left, avg7, today, todayAgain] = await Promise.all([
-    db.question.count({ where: { duplicateOfId: null, textStatus: { not: "UNRESOLVED" }, correctKey: { not: null }, states: { none: { userId, attempts: { gt: 0 } } } } }),
-    db.attempt.count({ where: { userId, attemptNo: 1, createdAt: { gte: new Date(startOfToday().getTime() - 7 * 864e5), lt: startOfToday() } } }),
-    db.attempt.count({ where: { userId, attemptNo: 1, createdAt: { gte: startOfToday() } } }),
-    db.attempt.count({ where: { userId, attemptNo: { gt: 1 }, createdAt: { gte: startOfToday() } } }),
-  ]);
-  const daysLeft = examDate ? Math.ceil((new Date(examDate).getTime() - Date.now()) / 864e5) : null;
-  const usable = daysLeft != null ? Math.max(1, daysLeft - bufferDays) : null;
-  const required = usable ? Math.ceil(left / usable) : null;
-  const avg = Math.round(avg7 / 7);
-  const status = required == null ? null : avg >= required * 1.1 ? "Ahead" : avg >= required * 0.9 ? "On track" : "Behind";
-  return { left, daysLeft, usableDays: usable, required, avg7: avg, today, todayAgain, status, bufferDays };
-}
-
-/** New questions tried per study day (first attempts, unsolved ones included, like `paceStats`): the average since the
- *  first day of practice, days off and today included, and the last 7 days ending today. */
-export async function dailySolved(userId: string) {
-  const start = startOfToday().getTime();
-  const [all, recent] = await Promise.all([
-    db.attempt.aggregate({ where: { userId, attemptNo: 1 }, _count: true, _min: { createdAt: true } }),
-    db.attempt.findMany({ where: { userId, createdAt: { gte: new Date(start - 6 * 864e5) } }, select: { createdAt: true, attemptNo: true } }),
-  ]);
-  const first = all._min.createdAt ? studyDate(all._min.createdAt) : null;
-  const days = first ? Math.round((Date.parse(studyDate()) - Date.parse(first)) / 864e5) + 1 : 0;
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const day = studyDate(start - (6 - i) * 864e5);
-    const mine = recent.filter((r) => studyDate(r.createdAt) === day);
-    const fresh = mine.filter((r) => r.attemptNo === 1).length;
-    return { day, fresh, again: mine.length - fresh };
-  });
-  return { total: all._count, first, days, avg: days ? all._count / days : 0, week, weekTotal: week.reduce((a, w) => a + w.fresh, 0) };
-}
-
 /**
  * Where marks are actually leaking (no "untouched chapter" items here):
  * negative marking, high-error patterns, slow-but-accurate chapters and the dominant mistake type.
@@ -245,24 +210,27 @@ export async function chapterStats(userId: string, subject?: string) {
 
 export type PatternRow = Awaited<ReturnType<typeof patternStats>>[number];
 
-export async function patternStats(userId: string, subject?: string, chapterId?: string) {
+/** `goal`: count only the Goal Tracker's questions; `skip` leaves out unverified ones as practice does. */
+export async function patternStats(userId: string, subject?: string, chapterId?: string, goal?: { skip: boolean }) {
+  const only = (id: Prisma.Sql) => (goal ? Prisma.sql`AND EXISTS (SELECT 1 FROM "Question" q WHERE q.id=${id} AND ${SQL_SERVED} AND q."examYear">=${GOAL_FROM} ${sqlTextOk(goal.skip)})` : Prisma.empty);
+  const f3 = only(Prisma.sql`x."questionId"`), f4 = only(Prisma.sql`qp."questionId"`);
   const f1 = subject ? Prisma.sql`AND s.code::text=${subject}` : Prisma.empty;
   const f2 = chapterId ? Prisma.sql`AND p."chapterId"=${chapterId}` : Prisma.empty;
   const rows = await db.$queryRaw<
-    { id: string; slug: string; name: string; code: string; chapter: string | null; parent: string | null; total: bigint; attempted: bigint; green: bigint; mastered: bigint; att: bigint; cor: bigint; avg_ms: number | null; due: bigint; theory: bigint }[]
+    { id: string; slug: string; name: string; code: string; chapter: string | null; chapterId: string | null; parent: string | null; total: bigint; attempted: bigint; green: bigint; mastered: bigint; att: bigint; cor: bigint; avg_ms: number | null; due: bigint; theory: bigint }[]
   >`
-    SELECT p.id, p.slug, p.name, s.code, c.name chapter, p."parentId" parent,
+    SELECT p.id, p.slug, p.name, s.code, c.name chapter, p."chapterId", p."parentId" parent,
       count(DISTINCT qp."questionId") total,
-      count(DISTINCT qs."questionId") FILTER (WHERE qs.attempts>0) attempted,
+      count(DISTINCT qs."questionId") FILTER (WHERE qs.attempts>0 OR (${!!goal}::boolean AND qs."retiredAt" IS NOT NULL)) attempted,
       count(DISTINCT qs."questionId") FILTER (WHERE qs.color='green') green,
       count(DISTINCT qs."questionId") FILTER (WHERE qs.mastered) mastered,
-      (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect" IS NOT NULL) att,
-      (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect") cor,
-      (SELECT avg(a."timeMs")::float FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} AND a."isCorrect" IS NOT NULL) avg_ms,
+      (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} ${f3} AND a."isCorrect" IS NOT NULL) att,
+      (SELECT count(*) FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} ${f3} AND a."isCorrect") cor,
+      (SELECT avg(a."timeMs")::float FROM "Attempt" a JOIN "QuestionPattern" x ON x."questionId"=a."questionId" WHERE x."patternId"=p.id AND a."userId"=${userId} ${f3} AND a."isCorrect" IS NOT NULL) avg_ms,
       count(DISTINCT qs."questionId") FILTER (WHERE qs."dueAt" <= now()) due,
       (SELECT count(*) FROM "PatternTheory" pt WHERE pt."patternId"=p.id) theory
     FROM "Pattern" p JOIN "Subject" s ON s.id=p."subjectId" LEFT JOIN "Chapter" c ON c.id=p."chapterId"
-    LEFT JOIN "QuestionPattern" qp ON qp."patternId"=p.id
+    LEFT JOIN "QuestionPattern" qp ON qp."patternId"=p.id ${f4}
     LEFT JOIN "QuestionState" qs ON qs."questionId"=qp."questionId" AND qs."userId"=${userId}
     WHERE true ${f1} ${f2}
     GROUP BY p.id, p.slug, p.name, s.code, c.name, p."parentId" ORDER BY s.code, c.name NULLS LAST, total DESC`;
@@ -273,7 +241,7 @@ export async function patternStats(userId: string, subject?: string, chapterId?:
     const greenShare = total ? n(r.green) / total : 0;
     const level = masteryLevel(coverage, accuracy, greenShare, att);
     return {
-      id: r.id, slug: r.slug, name: r.name, subject: r.code, chapter: r.chapter, parentId: r.parent, total, attempted,
+      id: r.id, slug: r.slug, name: r.name, subject: r.code, chapter: r.chapter, chapterId: r.chapterId, parentId: r.parent, total, attempted,
       green: n(r.green), mastered: n(r.mastered), attempts: att, accuracy, avgSec: r.avg_ms == null ? null : r.avg_ms / 1000, coverage, due: n(r.due), theory: n(r.theory), level,
     };
   });

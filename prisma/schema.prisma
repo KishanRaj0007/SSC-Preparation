@@ -41,6 +41,8 @@ model User {
   integrations    Integration[]
   typingResults   TypingResult[]
   backupRuns      BackupRun[]
+  goalPlan        GoalPlan?
+  goalDays        GoalDay[]
 }
 
 enum Role {
@@ -715,6 +717,33 @@ model PlanTask {
   createdAt  DateTime @default(now())
 
   @@index([userId, day])
+}
+
+/// Goal Tracker: when the plan began, the weekly light day, and each chapter's first (fixed) deadline.
+/// Read and written with raw SQL in lib/goal-data.ts.
+model GoalPlan {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedOn DateTime @db.Date
+  endsOn    DateTime @db.Date
+  lightDay  Int      @default(0) // 0 = Sunday … 6 = Saturday
+  deadlines Json     @default("{}") // { chapterId: "2027-01-29" }
+  theory    Json?    // pages read per book chapter: { "GA-4": 7 }
+  pageMin   Json?    // the user's own minutes per theory page: { "GA": 10 }
+  newsOn    DateTime? @db.Date // when current affairs were last ticked
+}
+
+/// One day of the Goal Tracker. The list is fixed on the first visit of the day; `result` is filled once the day is over.
+model GoalDay {
+  userId  String
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day     DateTime  @db.Date
+  plan    Json      // { light, items, revise, read, mock }
+  notedAt DateTime? // "patterns noted in my copy", ticked by hand
+  doneAt  DateTime? // all three tasks done
+  result  Json?     // { items: number[], revised, solved }
+
+  @@id([userId, day])
 }
 
 /// Recurring planner rules ("Full Tier-I mock every Sunday").

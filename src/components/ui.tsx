@@ -101,7 +101,7 @@ export function Empty({ title, children, action }: { title: string; children?: R
 }
 
 const SUBJECT_TONE: Record<string, string> = { MATH: "#e11d48", REASONING: "#8b5cf6", ENGLISH: "#60a5fa", GA: "#f5b342", COMPUTER: "#2dd4bf" };
-export const SUBJECT_SHORT: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GA", COMPUTER: "Computer" };
+export const SUBJECT_SHORT: Record<string, string> = { MATH: "Maths", REASONING: "Reasoning", ENGLISH: "English", GA: "GS", COMPUTER: "Computer" };
 
 export function SubjectDot({ code, className }: { code: string; className?: string }) {
   return <span className={cx("inline-block h-2 w-2 shrink-0 rounded-full", className)} style={{ background: SUBJECT_TONE[code] ?? "#888" }} />;
