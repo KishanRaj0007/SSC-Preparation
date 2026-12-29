@@ -3,10 +3,10 @@ import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import type { Settings } from "./auth";
 import { db } from "./db";
-import { addDays, daysBetween, GOAL_FROM, GOAL_SUBJECTS, monthStart, paceStatus, perDay, weekStart, type Subject } from "./goal";
+import { addDays, daysBetween, GOAL_FROM, GOAL_SUBJECTS, HAND_STEPS, monthStart, paceStatus, perDay, revisionStep, weekStart, type HandStep, type Subject } from "./goal";
 import { SQL_LEAF } from "./goal-bank";
-import { dayStartHour, studyDate } from "./questions";
-import { SQL_SERVED, SQL_UNVERIFIED } from "./text-status";
+import { dayStartHour, endOfToday, startOfToday, studyDate } from "./questions";
+import { SQL_SERVED, SQL_UNVERIFIED, textOk } from "./text-status";
 
 type Nums = { total: number; done: number; att: number; cor: number; ms: number; asked: number; bad: number; red: number; yellow: number; green: number };
 type Sums = Nums & { left: number; accuracy: number | null; avgSec: number | null };
@@ -87,6 +87,20 @@ export async function goalOverview(userId: string, s: Pick<Settings, "examDate" 
   };
 }
 export type GoalOverview = Awaited<ReturnType<typeof goalOverview>>;
+
+/** Today's daily method: revision and new problems counted from real work, the other three steps as ticked by hand (kept in GoalDay.plan.ticks). */
+export async function methodToday(userId: string, s: Pick<Settings, "dailyRevisionCap" | "skipUnverified">, core: { today: number; need: number | null }) {
+  const [due, revised, [day]] = await Promise.all([
+    db.questionState.count({ where: { userId, suspended: false, retiredAt: null, dueAt: { lte: endOfToday() }, question: textOk(s.skipUnverified) } }),
+    db.attempt.groupBy({ by: ["questionId"], where: { userId, mode: "revision", createdAt: { gte: startOfToday() } } }),
+    db.$queryRaw<{ ticks: Partial<Record<HandStep, boolean>> | null }[]>`SELECT plan->'ticks' ticks FROM "GoalDay" WHERE "userId"=${userId} AND day=${studyDate()}::date`,
+  ]);
+  const ticks = day?.ticks ?? {};
+  const revise = revisionStep(due, revised.length, s.dailyRevisionCap);
+  const fresh = { n: core.today, target: core.need, done: core.need != null && core.today >= core.need };
+  const hand = Object.fromEntries(HAND_STEPS.map((k) => [k, ticks[k] === true])) as Record<HandStep, boolean>;
+  return { revise, fresh, hand, count: [revise.done, fresh.done, ...Object.values(hand)].filter(Boolean).length };
+}
 
 /** Bonus questions by chapter: how many there are, how many are still open, and how many of those are from the two years just before the goal. */
 export const bonusByChapter = (userId: string, skip: boolean) => db.$queryRaw<{ s: string; c: string; name: string; total: number; left: number; near: number; bad: number }[]>`

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, milestones, monthStart, nextMonth, paceStatus, perDay, reach, target, weekStart } from "../src/lib/goal";
+import { addDays, milestones, monthStart, nextMonth, paceStatus, perDay, reach, revisionStep, target, weekStart } from "../src/lib/goal";
 import { BOOKS, booksFor } from "../src/lib/goal-books";
 import { lineFor, NUDGES, QUOTES } from "../src/lib/goal-quotes";
 
@@ -45,6 +45,14 @@ test("milestones cover every month, add up to all that is left and finish every 
   assert.equal(m.reduce((a, x) => a + x.n, 0), 1540);
   assert.deepEqual(m.flatMap((x) => x.finished), cs);
   assert.equal(m.at(-1)!.next, null);
+});
+
+test("revision step: all that was due, up to the daily cap, and done when nothing is waiting", () => {
+  assert.deepEqual(revisionStep(60, 0, 100), { n: 0, target: 60, done: false });
+  assert.deepEqual(revisionStep(20, 40, 100), { n: 40, target: 60, done: false });
+  assert.deepEqual(revisionStep(0, 60, 100), { n: 60, target: 60, done: true });
+  assert.deepEqual(revisionStep(150, 100, 100), { n: 100, target: 100, done: true });
+  assert.deepEqual(revisionStep(0, 0, 100), { n: 0, target: 0, done: true });
 });
 
 test("pace status", () => {

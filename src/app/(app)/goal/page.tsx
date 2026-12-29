@@ -1,24 +1,26 @@
 import { BookOpen, Check, ChevronRight, Play, Quote, Trophy } from "lucide-react";
 import Link from "next/link";
+import { tickStep } from "@/app/actions/goal";
 import { Battery, Confetti, share, shortDay } from "@/components/goal";
 import { SetSizeBar, StartButton } from "@/components/set-size";
 import { TextFilter } from "@/components/text-filter";
 import { Card, cx, fmt, HowTo, PageHeader, pct, Stat, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
-import { addDays, daysBetween, GOAL_FROM, milestones, nextMonth, target } from "@/lib/goal";
+import { addDays, daysBetween, GOAL_FROM, milestones, nextMonth, target, type HandStep } from "@/lib/goal";
 import { booksFor } from "@/lib/goal-books";
-import { goalOverview, type GoalChapter } from "@/lib/goal-data";
+import { goalOverview, methodToday, type GoalChapter } from "@/lib/goal-data";
 import { lineFor } from "@/lib/goal-quotes";
+import { dayStartHour } from "@/lib/questions";
 import { masteryLevel } from "@/lib/stats";
 
 export const metadata = { title: "Goal Tracker" };
 const TONE = { green: "chip-green", yellow: "chip-yellow", red: "chip-red", muted: "" } as const;
-const METHOD: [string, string, string?][] = [
-  ["Revise first.", "Clear today’s questions in the Revision tab.", "/revision"],
-  ["Solve new problems.", "Continue with the chapter marked “Do this now”.", "#chapters"],
-  ["Write the learnings in your notes.", "They are in Up-solve Problems, where you marked them.", "/upsolve"],
-  ["Revise your notes every day.", "Do not only add to them: read the old ones again."],
-  ["Learn GS last.", "Then practise a few GS questions here.", "/goal?s=GA#GA"],
+const METHOD: { what: string; how: string; href?: string; hand?: HandStep }[] = [
+  { what: "Revise first.", how: "Clear today’s questions in the Revision tab.", href: "/revision" },
+  { what: "Solve new problems.", how: "Continue with the chapter marked “Do this now”.", href: "#chapters" },
+  { what: "Write the learnings in your notes.", how: "They are in Up-solve Problems, where you marked them.", href: "/upsolve", hand: "write" },
+  { what: "Revise your notes every day.", how: "Do not only add to them: read the old ones again.", hand: "reread" },
+  { what: "Learn GS last.", how: "Then practise a few GS questions here.", href: "/goal?s=GA#GA", hand: "gs" },
 ];
 const secs = (x: number | null) => (x == null ? "—" : `${Math.round(x)}s`);
 const accTone = (a: number | null) => (a == null ? "text-faint" : a >= 0.75 ? "text-ok" : a >= 0.55 ? "text-warn" : "text-bad");
@@ -26,8 +28,9 @@ const accTone = (a: number | null) => (a == null ? "text-faint" : a >= 0.75 ? "t
 export default async function GoalPage({ searchParams }: { searchParams: Promise<{ s?: string; empty?: string }> }) {
   const user = await requireUser();
   const { s: opened, empty } = await searchParams;
-  const o = await goalOverview(user.id, settingsOf(user));
+  const s = settingsOf(user), o = await goalOverview(user.id, s);
   const { all, core, gs, today, end, daysLeft } = o;
+  const method = await methodToday(user.id, s, core), allFive = method.count === METHOD.length;
   const line = lineFor(daysBetween("2026-12-28", today) + 1);
   const tried = all.chapters.filter((c) => c.att >= 10);
   const weakest = [...tried].sort((a, b) => a.accuracy! - b.accuracy!)[0], slowest = [...tried].sort((a, b) => b.avgSec! - a.avgSec!)[0];
@@ -39,7 +42,7 @@ export default async function GoalPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="relative space-y-6">
-      {won.length > 0 && <Confetti />}
+      {(won.length > 0 || allFive) && <Confetti />}
       <PageHeader kicker={`CGL ${GOAL_FROM} to 2026`} title="Goal Tracker"
         subtitle={<>{fmt(all.total)} problems in {all.chapters.length} chapters{end ? <>, to finish by <b className="text-text">{shortDay(addDays(end, -1), { day: "numeric", month: "long", year: "numeric" })}</b></> : ""}. Older problems are in <Link href="/bonus" className="text-violet hover:underline">Bonus Problems</Link>.</>} />
 
@@ -55,15 +58,15 @@ export default async function GoalPage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <Card title={<span className="text-base">My winning method</span>}>
+      <Card title={<span className="text-base">My winning method</span>} action={<span className={cx("chip", allFive && "chip-green")}>{method.count} / 5 done today</span>}>
         <ol className="space-y-2">
-          {METHOD.map(([what, how, href], i) => (
-            <li key={what} className="flex items-start gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok/20 font-display text-sm font-bold text-ok">{i + 1}</span>
-              <span className="pt-0.5 text-[15px]"><b>{what}</b> <span className="text-muted">{how}</span>{href && <Link href={href} className="ml-1.5 text-sm text-violet hover:underline">Open →</Link>}</span>
-            </li>
-          ))}
+          {METHOD.map((m, i) => {
+            const auto = i === 0 ? method.revise : i === 1 ? method.fresh : null;
+            return <Step key={m.what} {...m} no={i + 1} done={auto ? auto.done : method.hand[m.hand!]} auto={auto} unit={i === 0 ? "revised" : "new problems (except GS)"} />;
+          })}
         </ol>
+        {allFive && <p className="mt-3 flex items-center gap-2 rounded-xl border-2 border-ok bg-ok/12 p-3 font-display font-bold text-ok"><Trophy size={20} className="shrink-0" /> All five done. Today is a win!</p>}
+        <p className="mt-3 text-xs text-muted">Steps 1 and 2 tick themselves from what you solve. Tick 3, 4 and 5 yourself; press again to undo. The list starts fresh every day at {dayStartHour()} am.</p>
       </Card>
 
       {won.length > 0 && (
@@ -171,6 +174,29 @@ export default async function GoalPage({ searchParams }: { searchParams: Promise
         <>Open “Patterns” under a chapter for each question type: its approach, shortcuts, traps and its own practice filters.</>,
       ]} />
     </div>
+  );
+}
+
+/** One line of the daily method: counted steps show how far they are, hand-marked ones are a button. */
+function Step({ no, what, how, href, hand, done, auto, unit }: { no: number; what: string; how: string; href?: string; hand?: HandStep; done: boolean; auto: { n: number; target: number | null } | null; unit: string }) {
+  const mark = done ? <Check size={18} strokeWidth={3.5} /> : no;
+  const text = cx(done && "text-ok line-through decoration-2");
+  return (
+    <li className={cx("flex items-start gap-3 rounded-xl px-2.5 py-2", done && "bg-ok/12")}>
+      <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold", done ? "goal-tick-on" : "bg-ok/20 text-ok")}>{mark}</span>
+      <div className="min-w-0 flex-1 pt-0.5 text-[15px]">
+        <b className={text}>{what}</b> <span className="text-muted">{how}</span>{href && <Link href={href} className="ml-1.5 whitespace-nowrap text-sm text-violet hover:underline">Open →</Link>}
+        {auto && (auto.target == null ? <p className="mt-1 text-sm text-muted"><Link href="/settings" className="text-violet hover:underline">Set your exam date</Link> to get a daily number.</p>
+          : auto.target === 0 ? <p className="mt-1 text-sm text-ok">Nothing is waiting today.</p>
+          : <div className="mt-1.5 flex max-w-lg flex-wrap items-center gap-x-3 gap-y-1"><Battery done={Math.min(auto.n, auto.target)} total={auto.target} className="min-w-40 flex-1" /><span className={cx("text-sm tabular-nums", done ? "text-ok" : "text-muted")}><b className={done ? undefined : "text-text"}>{fmt(auto.n)}</b> / {fmt(auto.target)} {unit}</span></div>)}
+      </div>
+      {hand && (
+        <form action={tickStep} className="shrink-0">
+          <input type="hidden" name="step" value={hand} /><input type="hidden" name="on" value={done ? "0" : "1"} />
+          <button className={cx("btn btn-sm", done ? "btn-ghost" : "goal-btn")} aria-pressed={done} aria-label={`${done ? "Undo" : "Mark done"}: ${what}`}>{done ? "Undo" : <><Check size={14} /> Mark done</>}</button>
+        </form>
+      )}
+    </li>
   );
 }
 

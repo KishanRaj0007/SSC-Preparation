@@ -49,4 +49,14 @@ export function milestones<T extends { left: number; total: number }>(chapters: 
   return out;
 }
 
+/** The steps of the daily method that are ticked by hand; the first two are counted from real work. */
+export const HAND_STEPS = ["write", "reread", "gs"] as const;
+export type HandStep = (typeof HAND_STEPS)[number];
+
+/** Today's revision: everything that was due, up to the daily cap. `due` is what is still waiting, `revised` what was revised today. */
+export function revisionStep(due: number, revised: number, cap: number) {
+  const target = Math.min(due + revised, cap);
+  return { n: Math.min(revised, target), target, done: revised >= target };
+}
+
 export const paceStatus = (avg: number, need: number) => (avg >= need * 1.1 ? "Ahead" : avg >= need * 0.9 ? "On track" : "Behind");

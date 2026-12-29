@@ -39,6 +39,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
   ]},
   { title: "Goal Tracker", href: "/goal", features: [
     ["What counts", "CGL problems from 2018 to 2026 in Maths, Reasoning, English and GS. Older ones are in Bonus Problems and never change these numbers."],
+    ["My winning method", "Five steps for every day. Revision ticks itself when today's due questions are finished (up to your daily cap), and new problems when you reach Needed / day (except GS). You tick notes, notes revision and GS yourself. It starts fresh every day at the hour your study day starts (Settings)."],
     ["Chapters", "Open a subject: chapters asked most in CGL since 2022 come first. Each has a battery, problems done and left, accuracy, average time and a Start button. The first unfinished one says Do this now."],
     ["Completed", "When no problem is left, the chapter turns green, is struck through and stays in its place."],
     ["Patterns", "Under each chapter. Open one for its approach, shortcuts, traps and practice filters: new, bonus, solved ones to re-attempt, wrong last time, red or open mistakes."],
