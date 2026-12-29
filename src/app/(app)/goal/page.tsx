@@ -1,8 +1,7 @@
 import { BookOpen, Check, ChevronRight, Play, Quote, Trophy } from "lucide-react";
 import Link from "next/link";
 import { tickStep } from "@/app/actions/goal";
-import { Battery, Confetti, share, shortDay } from "@/components/goal";
-import { SetSizeBar, StartButton } from "@/components/set-size";
+import { accTone, Battery, Confetti, secs, share, shortDay } from "@/components/goal";
 import { TextFilter } from "@/components/text-filter";
 import { Card, cx, fmt, HowTo, PageHeader, pct, Stat, SUBJECT_SHORT, SubjectDot } from "@/components/ui";
 import { requireUser, settingsOf } from "@/lib/auth";
@@ -22,8 +21,6 @@ const METHOD: { what: string; how: string; href?: string; hand?: HandStep }[] = 
   { what: "Revise your notes every day.", how: "Do not only add to them: read the old ones again.", hand: "reread" },
   { what: "Learn GS last.", how: "Then practise a few GS questions here.", href: "/goal?s=GA#GA", hand: "gs" },
 ];
-const secs = (x: number | null) => (x == null ? "—" : `${Math.round(x)}s`);
-const accTone = (a: number | null) => (a == null ? "text-faint" : a >= 0.75 ? "text-ok" : a >= 0.55 ? "text-warn" : "text-bad");
 
 export default async function GoalPage({ searchParams }: { searchParams: Promise<{ s?: string; empty?: string }> }) {
   const user = await requireUser();
@@ -109,8 +106,7 @@ export default async function GoalPage({ searchParams }: { searchParams: Promise
       </Card>
 
       <section id="chapters" className="scroll-mt-20 space-y-3">
-        <div><h2 className="font-display text-xl font-bold">Chapters</h2><p className="text-sm text-muted">Open a subject. The chapter asked most in CGL since 2022 comes first.</p></div>
-        <SetSizeBar tab="goal" what="Start" />
+        <div><h2 className="font-display text-xl font-bold">Chapters</h2><p className="text-sm text-muted">Open a subject. The chapter asked most in CGL since 2022 comes first. Start lets you choose the questions before the test begins.</p></div>
         <TextFilter n={all.chapters.reduce((a, c) => a + c.bad, 0)} where="in the Goal Tracker" />
         {o.subjects.map((x) => {
           const now = x.chapters.find((c) => c.left);
@@ -212,7 +208,7 @@ function Chapter({ c, no, now }: { c: GoalChapter; no: number; now: boolean }) {
           {over && <span className="chip chip-green ml-2">Completed ✓{c.finishedOn && ` ${shortDay(c.finishedOn)}`}</span>}
         </span>
         <span className="flex w-full items-center gap-3 sm:w-52"><Battery done={c.done} total={c.total} className="flex-1" /><b className="w-12 text-right tabular-nums">{share(c.done, c.total)}</b></span>
-        {over ? <span className="w-20 max-sm:hidden" /> : <StartButton go={`mode=goal&track=${c.id}&goal=1&status=unattempted&back=${encodeURIComponent(`/goal?s=${c.s}`)}`} className={cx("btn btn-sm w-20 justify-center", now ? "goal-btn" : "btn-ghost")} title={`Start new ${c.name} problems`}><Play size={14} /> Start</StartButton>}
+        <Link href={`/goal/${c.slug}`} prefetch={false} className={cx("btn btn-sm w-20 justify-center", now ? "goal-btn" : "btn-ghost")} title={`Choose ${c.name} problems${over ? " to solve again" : ""}`}>{over ? "Again" : <><Play size={14} /> Start</>}</Link>
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted sm:pl-11">
         <span><b className="tabular-nums text-text">{fmt(c.done)}</b> of <b className="tabular-nums text-text">{fmt(c.total)}</b> done</span>

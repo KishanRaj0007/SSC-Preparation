@@ -36,6 +36,8 @@ export type QFilter = {
   bonus?: boolean; // only bonus problems (older than the Goal Tracker's years) that are still open
   goal?: boolean; // only the Goal Tracker's years
   goalChapter?: string; // a chapter as the Goal Tracker counts it
+  leaves?: string[]; // with goalChapter: only these patterns, counted the same way
+  marks?: string[]; // has any of these marks (see MARK)
   maxRevised?: number; // with upsolve: revised at most this many times
   skipUnverified?: boolean; // the user's setting; ignored when the verification filter asks for such questions
 };
@@ -64,7 +66,7 @@ export function parseFilter(sp: SP): QFilter {
     chapterId: chapterIds.length === 1 ? chapterIds[0] : undefined, chapterIds: chapterIds.length ? chapterIds : undefined,
     topicId: g("topic"),
     patternId: patternIds.length === 1 ? patternIds[0] : undefined, patternIds: patternIds.length ? patternIds : undefined,
-    status: g("status") === "bonus" ? undefined : (g("status") as QFilter["status"]),
+    status: g("status") === "bonus" || g("status") === "all" ? undefined : (g("status") as QFilter["status"]),
     difficulty: g("difficulty") ? Number(g("difficulty")) : undefined,
     year: years.length === 1 ? years[0] : undefined, years: years.length ? years : undefined,
     yearFrom: g("yearFrom") ? Number(g("yearFrom")) : undefined,
@@ -83,6 +85,8 @@ export function parseFilter(sp: SP): QFilter {
     bonus: g("bonus") === "1" || g("status") === "bonus",
     goal: g("goal") === "1",
     goalChapter: g("track"),
+    leaves: all("leaf").length ? all("leaf") : undefined,
+    marks: all("mark").length ? all("mark") : undefined,
     maxRevised: /^\d+$/.test(g("maxrev") ?? "") ? Number(g("maxrev")) : undefined,
   };
 }
@@ -95,21 +99,27 @@ export function filterQuery(sp: SP, drop: string[] = []) {
   return out;
 }
 
-export async function searchIds(q: string, limit = 3000): Promise<string[]> {
+/** `within`: search only these questions, so that the limit cannot cut any of them off. */
+export async function searchIds(q: string, limit = 3000, within?: string[]): Promise<string[]> {
+  const only = within ? Prisma.sql`AND id = ANY(${within})` : Prisma.empty;
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT id FROM "Question"
-    WHERE search @@ websearch_to_tsquery('simple', ${q})
+    WHERE search @@ websearch_to_tsquery('simple', ${q}) ${only}
     ORDER BY ts_rank(search, websearch_to_tsquery('simple', ${q})) DESC
     LIMIT ${limit}`;
   if (rows.length) return rows.map((r) => r.id);
   // fallback for partial words
   const like = await db.question.findMany({
-    where: { text: { contains: q, mode: "insensitive" } },
+    where: { text: { contains: q, mode: "insensitive" }, ...(within ? { id: { in: within } } : {}) },
     select: { id: true },
     take: limit,
   });
   return like.map((r) => r.id);
 }
+
+const MARK: Record<string, Prisma.QuestionStateWhereInput> = {
+  red: { color: "red" }, yellow: { color: "yellow" }, green: { color: "green" }, slow: { needsSpeed: true }, guessed: { guessedCount: { gt: 0 } }, bookmarked: { bookmarked: true }, upsolve: { inBank: true },
+};
 
 export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.QuestionWhereInput> {
   // single-value fields (older callers) are folded into the multi-value ones
@@ -151,7 +161,10 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
   if (f.bonus) AND.push(BONUS);
   // only new problems follow the goal's years: a re-attempt can be any problem you have done
   else if (f.goal && (!f.status || f.status === "unattempted")) AND.push({ examYear: { gte: GOAL_FROM } });
-  if (f.goalChapter) AND.push({ id: { in: await goalChapterIds(f.goalChapter) } });
+  const chapterIds = f.goalChapter ? await goalChapterIds(f.goalChapter, f.leaves?.join(",")) : undefined;
+  if (chapterIds) AND.push({ id: { in: chapterIds } });
+  const marks = f.marks?.flatMap((m) => MARK[m] ?? []);
+  if (marks?.length) AND.push(st({ OR: marks }));
   switch (f.bonus ? "unattempted" : f.status) {
     case "unattempted": AND.push({ states: { none: { userId, OR: [{ attempts: { gt: 0 } }, { retiredAt: { not: null } }] } } }); break;
     case "attempted": AND.push(st({ attempts: { gt: 0 } })); break;
@@ -182,7 +195,7 @@ export async function buildWhere(userId: string, f0: QFilter): Promise<Prisma.Qu
     case "ai": AND.push({ solutionOrigin: "ai" }); break;
   }
   if (f.q) {
-    const ids = await searchIds(f.q);
+    const ids = await searchIds(f.q, chapterIds?.length || 3000, chapterIds);
     AND.push({ id: { in: ids } });
   }
   void now;

@@ -34,3 +34,5 @@ export function Confetti() {
 }
 
 export const shortDay = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(d).toLocaleDateString("en-IN", { timeZone: "UTC", ...o });
+export const secs = (x: number | null) => (x == null ? "—" : `${Math.round(x)}s`);
+export const accTone = (a: number | null) => (a == null ? "text-faint" : a >= 0.75 ? "text-ok" : a >= 0.55 ? "text-warn" : "text-bad");

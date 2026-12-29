@@ -41,6 +41,7 @@ const MODULES: { title: string; href: string; features: F[] }[] = [
     ["What counts", "CGL problems from 2018 to 2026 in Maths, Reasoning, English and GS. Older ones are in Bonus Problems and never change these numbers."],
     ["My winning method", "Five steps for every day. Revision ticks itself when today's due questions are finished (up to your daily cap), and new problems when you reach Needed / day (except GS). You tick notes, notes revision and GS yourself. It starts fresh every day at the hour your study day starts (Settings)."],
     ["Chapters", "Open a subject: chapters asked most in CGL since 2022 come first. Each has a battery, problems done and left, accuracy, average time and a Start button. The first unfinished one says Do this now."],
+    ["Start", "Opens the chapter's own page. Choose the number of questions, unsolved or solved, patterns, years and order; tier, your marks, a keyword and the timer are under More filters. A live count shows how many match, and the test begins only when you press Start there."],
     ["Completed", "When no problem is left, the chapter turns green, is struck through and stays in its place."],
     ["Patterns", "Under each chapter. Open one for its approach, shortcuts, traps and practice filters: new, bonus, solved ones to re-attempt, wrong last time, red or open mistakes."],
     ["Ideal pace", "A weekly and monthly target for each subject, and the chapters to finish by each month end. It follows what you really solve."],

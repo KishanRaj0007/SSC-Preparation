@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
       ids = ids.slice(0, limit);
     } else if (sort === "least" && f.upsolve) {
       ids = (await db.questionState.findMany({ where: { userId: user.id, inBank: true, question: where }, orderBy: LEAST_REVISED, skip, take: limit, select: { questionId: true } })).map((s) => s.questionId);
-    } else if (sort === "slowest" || sort === "missed") {
+    } else if ((sort === "slowest" || sort === "missed") && f.status !== "unattempted") { // untried problems have no time or misses: newest first instead
       const st = await db.questionState.findMany({
         where: { userId: user.id, attempts: { gt: 0 }, question: where },
         orderBy: sort === "slowest" ? [{ avgTimeMs: "desc" }] : [{ wrong: "desc" }, { lapses: "desc" }],
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
       total = await db.questionState.count({ where: { userId: user.id, attempts: { gt: 0 }, question: where } });
     } else {
       const orderBy: Prisma.QuestionOrderByWithRelationInput[] =
-        sort === "newest" ? [{ examDate: { sort: "desc", nulls: "last" } }, { examYear: { sort: "desc", nulls: "last" } }, { bookNumber: "asc" }]
+        ["newest", "slowest", "missed"].includes(sort) ? [{ examDate: { sort: "desc", nulls: "last" } }, { examYear: { sort: "desc", nulls: "last" } }, { bookNumber: "asc" }]
         : sort === "paper" ? [{ subject: { order: "asc" } }, { bookNumber: "asc" }, { code: "asc" }]
         : [{ subject: { order: "asc" } }, { chapter: { order: "asc" } }, { sourceSection: "asc" }, { bookNumber: "asc" }, { code: "asc" }];
       const rows = await db.question.findMany({ where, select: { id: true }, orderBy, skip, take: limit });
@@ -140,6 +140,7 @@ export async function GET(req: NextRequest) {
   }
   if (!ids.length) {
     const u = new URL(sp.get("back") || "/practice", req.url);
+    if (mode === "goal") for (const [k, v] of filterQuery(sp, ["mode", "goal", "track", "back", "offset", "after"])) u.searchParams.append(k, v); // keep the choices
     u.searchParams.set("empty", mode);
     return NextResponse.redirect(u);
   }
